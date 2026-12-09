@@ -1,20 +1,18 @@
 ---
 name: jverify-acceptance
-description: Checks the acceptance file of a committed change - the one .jverify/acceptance/<id>.toml it adds is valid, its acceptance tests match the lock the test side wrote, no acceptance file of the base is touched, and no commit mixes acceptance files with implementation. Also has a separate test-writer subagent write and lock the acceptance tests. Reads git only. Use when a change has acceptance criteria, before implementing them (to write and lock the tests), or after (to check them), or through jverify-run.
+description: Checks the acceptance file of a committed change - the one .jverify/acceptance/<id>.toml it adds is valid, its acceptance tests match the lock the test side wrote, no acceptance file of the base is touched, no commit mixes acceptance files with implementation, and each acceptance item is verified by the results of jverify-tests and jverify-mutation. Also has a separate test-writer subagent write and lock the acceptance tests. Reads git and those results only. Use when a change has acceptance criteria, before implementing them (to write and lock the tests), or after (to check them), or through jverify-run.
 ---
 
 # jverify-acceptance
 
-Acceptance criteria say what a change must do. The tests that check them are written by a
-test side that never reads the implementation, and locked; the implementer may only read
-them. This skill writes and locks those tests (with a subagent) and checks the lock.
+Acceptance criteria say what a change must do. A test side that never reads the
+implementation writes and locks their tests (a subagent); the implementer only reads them.
 Needs Python 3.11 or newer (the scripts rerun under one on PATH if `python3` is older).
 
 ## 1. Write the acceptance file (a person, or the planning agent with one)
 
-`.jverify/acceptance/<id>.toml`, the file name is the id; commit it alone or leave it to
-the test side. One acceptance file per change: a change stacked on another uses that
-branch as `--base`.
+`.jverify/acceptance/<id>.toml`, named by its id; commit it alone or leave it to the test
+side. One per change: a change stacked on another uses that branch as `--base`.
 
 ```toml
 schema = 1
@@ -35,11 +33,10 @@ kind = "behaviour"         # behaviour | property | human (needs a reason = "...
 checks = []                # the test side fills in [{ test = "internal/auth:TestX" }]
 ```
 
-A check is one of `test` (`<package folder>:<Test>`), `cmd` (with `expect_exit`), `suite`
-or `differential`. A change that must rewrite or delete existing tests lists them under
-`[[replaces]]` (`file`, optional `test`, `action` rewrite or delete, `reason`); only the
-test side changes them, in its own commit. `[[objections]]` (`item`, `by` test-side or
-human, `decision`, `date`) records how a dispute over an item was decided.
+A check is one of `test` (`<package folder>:<Test>`), `cmd` (with `expect_exit`), `suite` or
+`differential`. Existing tests to rewrite or delete go under `[[replaces]]` (`file`, optional
+`test`, `action` rewrite or delete, `reason`); only the test side changes them, in its own
+commit. `[[objections]]` (`item`, `by` test-side or human, `decision`, `date`) records decisions.
 
 ## 2. Write and lock the tests (before the implementation)
 
@@ -51,19 +48,17 @@ You (the implementer) never run `lock.py`, never edit those files, and never loc
 
 ## 3. Check (after the implementation is committed)
 
+Run jverify-tests and jverify-mutation on the same head and base first (jverify-run does).
+
 ```bash
 python3 ~/.claude/skills/jverify-acceptance/scripts/acceptance.py [--base origin/main]
 ```
 
-| exit | meaning |
-|---|---|
-| 0 | pass |
-| 1 | fail: a check below failed |
-| 2 | unknown: no lock, two acceptance files, or one that is not valid |
-| 3 | usage or git error, or an internal error |
+Exit 0 pass, 1 fail (a check below failed), 2 unknown (no lock, an item not verified, two
+acceptance files or one that is not valid), 3 usage, git or internal error.
 
-The result is `.git/jverify/<head>/jverify-acceptance/result.json`. Locks are in
-`.git/jverify/locks/<id>.json`, outside the work tree; a lock keeps every entry.
+The result is `.git/jverify/<head>/jverify-acceptance/result.json`; locks are in
+`.git/jverify/locks/<id>.json`, outside the work tree, and keep every entry.
 
 ## Checks
 
@@ -72,8 +67,13 @@ The result is `.git/jverify/<head>/jverify-acceptance/result.json`. Locks are in
 | `A-0` | person: the change adds no acceptance file; unknown: it adds two or more, or one that is not valid |
 | `I-7` | fail: an acceptance file of the base modified or deleted; the head's acceptance file, acceptance tests or `[[replaces]]` files differ from the lock, or its lock cannot be read; a locked acceptance file (found by id or a branch at head) left out of the change. unknown: an acceptance file with no lock, or another lock that cannot be read |
 | `H-1` | fail: a commit (merges aside) that touches acceptance-kind files also touches other files than those of `[[replaces]]` |
+| `A-1` | fail: an item `failed`; unknown: an item `unverified` (no check, a test that is not an acceptance test, missing or skipped) |
 
-To person (`needs_person`): no acceptance file, and each `[[replaces]]` entry.
+An item takes the worst state of its checks. A test that fails or is unstable on the head
+is `failed`; a passing one is judged by its run on the base's code, by `[change].type`: a
+bug fix must fail there, a refactor or port must pass, a feature must fail or not build
+(`BY_TYPE` in `scripts/items.py`). What no skill runs yet (`cmd`, `suite`, fuzzing) is
+`needs-human`. To person: no acceptance file, each `needs-human` item, each `[[replaces]]`.
 
 ## When it fails
 
@@ -81,19 +81,20 @@ To person (`needs_person`): no acceptance file, and each `[[replaces]]` entry.
   files (`git checkout <lock commit> -- <file>`) in a new commit. If a test is wrong, do
   not fix it: say which item and why, for the test side or a person to decide; they fix
   and lock again, and record it under `[[objections]]`.
+- **A-1 failed:** make the implementation meet the item. If its test is wrong (a bug-fix
+  test that passes on the base shows no bug), do not fix it: as above, say so.
 - **H-1:** split the commit: acceptance files alone, then the implementation.
 - **No lock:** have the test side run step 2. Never lock your own change.
-- **Left out:** restore the acceptance commit. If that change was dropped for good, a
-  person (never the implementer) removes its `.git/jverify/locks/<id>.json`.
+- **Left out:** restore the acceptance commit. If that change was dropped for good, a person
+  (never the implementer) removes its `.git/jverify/locks/<id>.json`.
 
 ## Report
 
-Name the acceptance file and its lock state (`matched`, `differs`, `absent`), each failed
-check with its evidence, and list `needs_person` under "Needs a person".
+Name the acceptance file, its lock state (`matched`, `differs`, `absent`), each item's state
+(`items`), each failed check with its evidence, and `needs_person` under "Needs a person".
 
 ## Limits
 
-- **Who ran it:** the scripts cannot tell who wrote or locked the files; the split rests
-  on step 2 being followed. A renamed branch with no task id escapes the left-out check.
-- **Not here yet:** whether each item's tests pass and fail on the base (item states) is
-  the next step of this skill (V7b).
+- **Who ran it:** the scripts cannot tell who wrote or locked the files (step 2 must be
+  followed); a renamed branch with no task id escapes the left-out check.
+- **Not here yet:** objections (`disputed`) and `[[replaces]]` in the other skills (V7b2).

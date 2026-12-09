@@ -162,6 +162,7 @@ class Changes(unittest.TestCase):
         code, result, _ = grade(self.repo)
         self.assertEqual((code, status(result, "T-flaky")), (2, "unknown"))
         self.assertIn("TestNewFlaky", result["checks"][3]["evidence"][0])
+        self.assertEqual(result["results"]["head"][f"{PKG}:TestNewFlaky"], "unstable")
 
     def test_a_new_test_that_fails_on_a_later_run_is_unknown(self):
         later = ('package cache\n\nimport (\n\t"os"\n\t"testing"\n)\n\n'
@@ -170,6 +171,7 @@ class Changes(unittest.TestCase):
         self.repo.change({"internal/cache/later_test.go": later})
         code, result, _ = grade(self.repo)
         self.assertEqual((code, status(result, "T-flaky")), (2, "unknown"), result["checks"])
+        self.assertEqual(result["results"]["head"][f"{PKG}:TestLater"], "unstable")
 
     def test_a_failure_the_base_has_too_goes_to_a_person(self):
         failing = 'package cache\n\nimport "testing"\n\nfunc TestAlwaysFails(t *testing.T) { t.Fatal("x") }\n'
@@ -178,6 +180,10 @@ class Changes(unittest.TestCase):
         code, result, _ = grade(self.repo, base=base)
         self.assertEqual((code, result["status"]), (0, "pass"), result["checks"])
         self.assertTrue(any("TestAlwaysFails" in p["evidence"] for p in result["needs_person"]))
+        head = result["results"]["head"]          # top-level ids only, for jverify-acceptance
+        self.assertEqual(head[f"{PKG}:TestAlwaysFails"], "fail")
+        self.assertIn("pass", head.values())
+        self.assertFalse([t for t in head if "/" in t.partition(":")[2]])
 
     def test_test_data_runs_its_package(self):
         self.repo.change({"internal/cache/testdata/x.txt": "x\n"})

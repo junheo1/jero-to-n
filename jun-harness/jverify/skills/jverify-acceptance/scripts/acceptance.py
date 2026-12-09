@@ -6,7 +6,9 @@ usage: acceptance.py [--repo DIR] [--base REF] [--head REF] [--out DIR]
 
 Compares HEAD (or --head) with its merge-base with the base branch (--base, default the
 remote's default branch, else main). The change's acceptance file is the one
-.jverify/acceptance/<id>.toml it adds. Writes result.json and prints a summary.
+.jverify/acceptance/<id>.toml it adds. Writes result.json and prints a summary. The item
+states come from the results jverify-tests and jverify-mutation wrote for the same head
+and base, next to this skill's out folder (items.py); run them first.
 Exit codes: 0 pass, 1 fail, 2 unknown, 3 usage or git error.
 
 Checks (`person`: passes, listed in needs_person for a person to look at):
@@ -19,6 +21,9 @@ Checks (`person`: passes, listed in needs_person for a person to look at):
        an acceptance file without a lock; another lock that cannot be read     -> unknown
   H-1  a commit (merges aside) that touches acceptance-kind files touches other files
        too, but those of [[replaces]]                                          -> fail
+  A-1  the state of each item (items.py): one failed                         -> fail
+       one unverified or disputed                                            -> unknown
+       each needs-human item                                                 -> person
   [[replaces]] not empty: existing tests are rewritten or deleted               -> person
 """
 import argparse
@@ -51,6 +56,7 @@ except ModuleNotFoundError:           # Python older than 3.11: rerun under a ne
     sys.exit(3)                       # an error, never "fail"
 
 import accfile
+import items as items_mod
 from gitread import Blobs, GitError, changed_files, git
 
 SKILL = "jverify-acceptance"
@@ -81,14 +87,15 @@ def the_file(blobs, head, added):
         return path, None, str(e)
 
 
-def run(repo, base_ref, head_ref):
+def run(repo, base_ref, head_ref, root):
+    """root: the folder of the other skills' results for this head."""
     head = git(repo, "rev-parse", "--verify", f"{head_ref}^{{commit}}").strip()
     base_tip = git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
     base = git(repo, "merge-base", base_tip, head).strip()
     result = {"schema": 1, "skill": SKILL, "head": head, "base": base, "base_ref": base_ref,
               "base_tip": base_tip, "status": "pass", "checks": [], "needs_person": [], "notes": [],
               "acceptance": {"given": False, "path": None, "id": None, "lock": None,
-                             "lock_commit": None, "lock_count": 0}}
+                             "lock_commit": None, "lock_count": 0}, "items": []}
     acc, checks, person = result["acceptance"], result["checks"], result["needs_person"]
     blobs = Blobs(repo)
     try:
@@ -144,6 +151,10 @@ def run(repo, base_ref, head_ref):
         checks.append(check("I-7", status, "the acceptance files and their lock" if status != "pass" else
                             ("the head matches the lock" if own else "no acceptance file of the base touched"),
                             fails + unknown))
+        valid = data is not None and len(added) == 1
+        if valid:
+            tests = data.get("tests", {}).get("acceptance", [])
+            defined = items_mod.test_ids({p: blobs.text(f"{head}:{p}") for p in tests})
     finally:
         blobs.close()
 
@@ -160,6 +171,18 @@ def run(repo, base_ref, head_ref):
         checks.append(check("H-1", "fail" if mixed else "pass",
                             "a commit mixes acceptance-kind files with other files" if mixed else
                             "no commit mixes acceptance-kind files with other files", mixed))
+
+    # A-1: the state of each item
+    if valid:
+        facts = items_mod.facts(root, head, base, defined)
+        result["items"] = items_mod.states(data, facts)
+        result["notes"] += facts.notes
+        checks.append(check("A-1", *items_mod.a1(result["items"])))
+        person += [{"rule": "A-1", "evidence": f"item {i['n']}", "why": f"{i['reason']}: {i['criterion']}"}
+                   for i in result["items"] if i["status"] == "needs-human"]
+    else:
+        checks.append(check("A-1", "unknown" if added else "pass", "the items are not known: the acceptance "
+                            "file is not valid or not the only one" if added else "no acceptance file"))
 
     for r in (data or {}).get("replaces", []):
         person.append({"rule": "replaces", "evidence": r.get("test") or r["file"],
@@ -210,8 +233,9 @@ def main(argv=None):
         return 3 if e.code else 0
     try:
         repo = git(args.repo, "rev-parse", "--show-toplevel").strip()
-        result = run(repo, args.base or default_base(repo), args.head)
-        folder = args.out or out_dir(repo, result["head"])
+        head = git(repo, "rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
+        folder = os.path.abspath(args.out or out_dir(repo, head))
+        result = run(repo, args.base or default_base(repo), args.head, os.path.dirname(folder))
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "result.json")
         with open(path + ".tmp", "w", encoding="utf-8") as f:

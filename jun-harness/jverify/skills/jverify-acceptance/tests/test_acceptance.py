@@ -17,6 +17,7 @@ sys.path.insert(0, str(TESTKIT))
 
 import accfile
 import acceptance
+import items
 import lock as lock_mod
 import repo as repo_mod
 
@@ -47,6 +48,7 @@ criterion = "The eviction rule reads well in the docs."
 kind = "human"
 reason = "Wording."
 '''
+REF = "internal/cache:TestAcceptance_EvictsOldest"
 TEST_CODE = 'package cache\n\nimport "testing"\n\nfunc TestAcceptance_EvictsOldest(t *testing.T) {}\n'
 
 
@@ -124,6 +126,28 @@ class Real(unittest.TestCase):
 
     def setUp(self):
         shutil.rmtree(self.locks, True)
+        for skill in (items.TESTS, items.MUTATION):
+            shutil.rmtree(self.repo.out.parent / skill, True)
+
+    def found(self, head_result=None, revert=None, base=None, skill_head=None):
+        """Write the results jverify-tests and jverify-mutation would leave for the
+        acceptance test REF at HEAD (None: that skill did not run)."""
+        head = skill_head or self.repo.git("rev-parse", "HEAD")
+        base = base or self.repo.git("merge-base", "origin/main", "HEAD")
+        rows = {items.TESTS: head_result and {"results": {"head": {REF: head_result}}},
+                items.MUTATION: revert and {"new_tests": [{"test": REF, "file": TEST, "revert": revert,
+                                                           "counts": "x", "built": revert != "undecided"}]}}
+        for skill, extra in rows.items():
+            if extra is not None:
+                folder = self.repo.out.parent / skill
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "result.json").write_text(json.dumps(
+                    {"schema": 1, "skill": skill, "head": head, "base": base, "status": "pass", **extra}))
+
+    def locked_and_implemented(self, text=GOOD):
+        self.accept(text)
+        self.assertEqual(self.lock(ID)[0], 0)
+        self.implement()
 
     def accept(self, text=GOOD, extra=None, parent=None):
         """The test side's commit: the acceptance file and its test."""
@@ -154,9 +178,13 @@ class Real(unittest.TestCase):
         self.assertEqual(self.lock(ID), (0, ""))
         self.implement()
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}))
+        self.assertEqual((code, self.status(result)),
+                         (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass", "A-1": "pass"}))
         self.assertEqual((result["acceptance"]["lock"], result["acceptance"]["lock_count"]), ("matched", 1))
-        self.assertEqual(result["needs_person"], [])
+        # jverify-tests did not run here, and item 2 is a human item: both go to a person
+        self.assertEqual([(p["rule"], p["evidence"]) for p in result["needs_person"]],
+                         [("A-1", "item 1"), ("A-1", "item 2")])
+        self.assertIn("jverify-tests-not-run", result["needs_person"][0]["why"])
 
     def test_no_acceptance_file_goes_to_a_person(self):
         self.repo.change({})
@@ -175,7 +203,8 @@ class Real(unittest.TestCase):
         self.assertEqual(self.check()[1]["checks"][0]["status"], "unknown")
         self.accept(GOOD.replace('type = "bugfix"', 'type = "hotfix"'))
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (2, {"A-0": "unknown", "I-7": "unknown", "H-1": "unknown"}))
+        self.assertEqual((code, self.status(result)), (2, {"A-0": "unknown", "I-7": "unknown", "H-1": "unknown",
+                                                                "A-1": "unknown"}))
 
     def test_an_acceptance_test_changed_after_the_lock_fails(self):
         for alone in (False, True):          # with the implementation, or in its own commit
@@ -197,7 +226,7 @@ class Real(unittest.TestCase):
         self.accept(extra={CACHE: self.repo.read(CACHE) + "\n"})
         self.lock(ID)
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (1, {"A-0": "pass", "I-7": "pass", "H-1": "fail"}))
+        self.assertEqual((code, self.status(result)), (1, {"A-0": "pass", "I-7": "pass", "H-1": "fail", "A-1": "pass"}))
         self.assertTrue(result["checks"][2]["evidence"][0].endswith(f": {CACHE}"))
 
     def test_replaces_files_may_be_in_the_acceptance_commit_and_go_to_a_person(self):
@@ -207,8 +236,9 @@ class Real(unittest.TestCase):
         self.lock(ID)
         self.implement()
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}))
-        self.assertEqual([p["rule"] for p in result["needs_person"]], ["replaces"])
+        self.assertEqual((code, self.status(result)),
+                         (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass", "A-1": "pass"}))
+        self.assertEqual([p["rule"] for p in result["needs_person"]], ["A-1", "A-1", "replaces"])
         self.implement({old: self.repo.read(old) + "\n// by the implementer\n"})
         self.assertEqual(self.status(self.check()[1])["I-7"], "fail")
 
@@ -245,7 +275,8 @@ class Real(unittest.TestCase):
         self.repo.git("checkout", "-q", "-B", "feat")
         self.lock(ID)                                        # found by the branch feat later
         base = self.repo.git("rev-parse", "HEAD")            # then merged
-        other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go")
+        other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go") \
+            .replace("Evicts", "Other")
         self.repo.change({".jverify/acceptance/CACHE-2.toml": other,
                           "internal/cache/other_acceptance_test.go": TEST_CODE.replace("Evicts", "Other")}, parent=base)
         self.repo.git("checkout", "-q", "-B", "feat")        # the next change on the same branch
@@ -265,14 +296,16 @@ class Real(unittest.TestCase):
         self.assertEqual((code, self.status(result)["I-7"]), (1, "fail"))
         self.assertIn(f"{TEST}: an acceptance-kind file the lock does not cover", result["checks"][1]["evidence"])
 
-    def test_an_acceptance_test_with_a_non_ascii_path_passes(self):
+    def test_an_acceptance_test_with_a_non_ascii_path_passes_the_lock(self):
         odd = "internal/café/x_acceptance_test.go"
         self.repo.change({FILE: GOOD.replace(TEST, odd), odd: TEST_CODE})
         self.lock(ID)
         self.implement()
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}),
-                         result["checks"])
+        # the check still names internal/cache, where no acceptance test defines it
+        self.assertEqual((code, self.status(result)), (2, {"A-0": "pass", "I-7": "pass", "H-1": "pass",
+                                                           "A-1": "unknown"}), result["checks"])
+        self.assertEqual(result["items"][0]["reason"], "not-an-acceptance-test")
 
     def test_a_merge_commit_of_the_change_into_the_base_passes(self):
         self.accept()
@@ -281,7 +314,7 @@ class Real(unittest.TestCase):
         self.repo.git("checkout", "-q", "-B", "ci", "origin/main")
         self.repo.git("merge", "-q", "--no-ff", "-m", "Merge", feature)
         code, result = self.check()
-        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass"}),
+        self.assertEqual((code, self.status(result)), (0, {"A-0": "pass", "I-7": "pass", "H-1": "pass", "A-1": "pass"}),
                          result["checks"])
 
     def test_two_changes_of_one_task_in_parallel_pass(self):
@@ -289,7 +322,8 @@ class Real(unittest.TestCase):
         self.accept(parent="feat")
         self.repo.git("checkout", "-q", "-B", "feat")
         self.lock(ID)                                        # CACHE-1 of task T-1, not merged
-        other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go")
+        other = GOOD.replace(ID, "CACHE-2").replace(TEST, "internal/cache/other_acceptance_test.go") \
+            .replace("Evicts", "Other")
         self.repo.change({".jverify/acceptance/CACHE-2.toml": other,
                           "internal/cache/other_acceptance_test.go": TEST_CODE.replace("Evicts", "Other")})
         self.lock("CACHE-2")
@@ -323,11 +357,107 @@ class Real(unittest.TestCase):
         self.implement()
         code, result = self.check()
         self.assertEqual((code, result["acceptance"]["lock_count"]), (0, 2))
-        self.assertIn("written 2 times", result["notes"][0])
+        self.assertTrue(any("written 2 times" in n for n in result["notes"]), result["notes"])
         (self.locks / f"{ID}.json").write_text("{")
         self.assertEqual(self.lock(ID)[0], 1)
         self.assertEqual((self.locks / f"{ID}.json").read_text(), "{")
         self.assertEqual(self.status(self.check()[1])["I-7"], "fail")
+
+
+    def test_a_bug_fix_test_that_fails_on_the_base_verifies_its_item(self):
+        self.locked_and_implemented()
+        self.found("pass", "killed")
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["A-1"]), (0, "pass"), result["checks"])
+        self.assertEqual([(i["n"], i["status"]) for i in result["items"]], [(1, "verified"), (2, "needs-human")])
+        self.assertEqual([p["evidence"] for p in result["needs_person"]], ["item 2"])
+
+    def test_a_bug_fix_test_that_passes_on_the_base_fails(self):
+        self.locked_and_implemented()
+        self.found("pass", "survived")
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["A-1"]), (1, "fail"))
+        self.assertEqual(result["checks"][-1]["evidence"], ["item 1: failed (passes-on-base)"])
+
+    def test_an_acceptance_test_failing_on_the_head_fails_its_item(self):
+        self.locked_and_implemented()
+        self.found("fail", "killed")
+        self.assertEqual(self.check()[1]["items"][0]["reason"], "test-failed")
+
+    def test_a_refactor_test_must_pass_on_the_base(self):
+        self.locked_and_implemented(GOOD.replace('type = "bugfix"', 'type = "refactor"'))
+        self.found("pass", "survived")
+        self.assertEqual(self.status(self.check()[1])["A-1"], "pass")
+        self.found("pass", "killed")
+        self.assertEqual(self.check()[1]["items"][0]["reason"], "behaviour-changed")
+
+    def test_results_of_another_base_or_head_are_not_used(self):
+        self.locked_and_implemented()
+        self.found("fail", "survived", base=self.repo.base[:7] + "0" * 33)
+        code, result = self.check()
+        self.assertEqual((code, result["items"][0]["reason"]), (0, "jverify-tests-not-run"), result["notes"])
+        self.assertTrue(any("of another base" in n for n in result["notes"]))
+        self.found("fail", "survived", skill_head="0" * 40)
+        self.assertEqual(self.check()[1]["items"][0]["status"], "needs-human")
+
+    def test_without_the_mutation_result_a_passing_test_goes_to_a_person(self):
+        self.locked_and_implemented()
+        self.found("pass")
+        code, result = self.check()
+        self.assertEqual((code, result["items"][0]["reason"]), (0, "jverify-mutation-not-run"))
+
+
+class Items(unittest.TestCase):
+    """items.py without git: the state of one check and of an item."""
+
+    def state(self, change_type, revert, counts="x", built=None, head="pass", ref=REF):
+        row = {"test": ref, "revert": revert, "counts": counts,
+               "built": (revert != "undecided") if built is None else built}
+        facts = items.Facts({ref: head}, {ref: row}, [ref])
+        return items.test_state(ref, facts, change_type)
+
+    def test_the_base_result_by_change_type(self):
+        want = {("bugfix", "killed"): "verified", ("bugfix", "survived"): "failed",
+                ("bugfix", "undecided"): "needs-human", ("feature", "killed"): "verified",
+                ("feature", "survived"): "unverified", ("feature", "undecided"): "verified",
+                ("refactor", "killed"): "failed", ("refactor", "survived"): "verified",
+                ("refactor", "undecided"): "needs-human", ("port", "survived"): "verified"}
+        got = {k: self.state(*k)[0] for k in want}
+        self.assertEqual(got, want)
+
+    def test_a_feature_test_that_kills_new_mutants_alone_is_verified(self):
+        self.assertEqual(self.state("feature", "survived", counts="bundle"), ("verified", "kills-new-mutants"))
+
+    def test_a_test_that_built_on_the_base_without_a_result_goes_to_a_person(self):
+        self.assertEqual(self.state("feature", "undecided", built=True), ("needs-human", "no-result-on-base"))
+
+    def test_head_results(self):
+        self.assertEqual(self.state("bugfix", "killed", head="skip"), ("unverified", "missing-or-skipped"))
+        self.assertEqual(self.state("bugfix", "killed", head="unstable"), ("failed", "test-unstable"))
+        fuzz = "internal/cache:FuzzAcceptance_Keys"
+        self.assertEqual(self.state("bugfix", "killed", ref=fuzz), ("needs-human", "fuzzing-not-run"))
+        facts = items.Facts({REF: "pass"}, {}, [])
+        self.assertEqual(items.test_state(REF, facts, "bugfix"), ("unverified", "not-an-acceptance-test"))
+        facts = items.Facts({REF: "pass"}, {}, [REF])
+        self.assertEqual(items.test_state(REF, facts, "bugfix"), ("needs-human", "not-checked-on-base"))
+
+    def test_an_item_takes_its_worst_check(self):
+        data = good()
+        data["items"][0]["checks"].append({"cmd": "go run ./cmd/x", "expect_exit": 0})
+        data["items"].append({"n": 3, "criterion": "c", "kind": "behaviour", "checks": []})
+        facts = items.Facts({REF: "pass"}, {REF: {"test": REF, "revert": "killed"}}, [REF])
+        got = items.states(data, facts)
+        self.assertEqual([(i["status"], i["reason"]) for i in got],
+                         [("needs-human", "cmd-not-run"), ("needs-human", "Wording."), ("unverified", "no-checks")])
+        self.assertEqual(items.a1(got)[0], "unknown")
+        self.assertEqual(items.a1([])[0], "pass")
+
+    def test_test_ids_reads_test_and_fuzz_functions_only(self):
+        code = ("package cache\n\nfunc TestA(t *testing.T) {}\nfunc FuzzB(f *testing.F) {}\n"
+                "func helper() {}\nfunc (s *S) TestMethod() {}\n")
+        self.assertEqual(items.test_ids({"a/x_test.go": code, "y_test.go": code, "a/x.go": code}),
+                         {"a:TestA": "a/x_test.go", "a:FuzzB": "a/x_test.go",
+                          ".:TestA": "y_test.go", ".:FuzzB": "y_test.go"})
 
 
 class Parts(unittest.TestCase):

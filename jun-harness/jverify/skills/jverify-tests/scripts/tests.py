@@ -69,7 +69,6 @@ def plan(changes, trees, all_packages):
 
 class Side:
     """The test results of one commit; test ids are `<package folder>:<Test>[/sub]`."""
-
     def __init__(self):
         self.results, self.packages, self.counts = {}, {}, {}
         self.build_failed, self.errors, self.stopped = set(), [], False
@@ -100,9 +99,8 @@ def run_side(tree, folders, whole, log, opts):
         elif run.events == 0 and code != 0:
             side.errors.append(f"{where}: go test did not run (exit {code}): " + " | ".join(run.output[-3:]))
 
-        def fold(tid):
-            pkg, _, name = tid.partition(":")
-            return f"{tree.folder_of(mod, pkg)}:{name}"
+        def fold(tid, mod=mod):
+            return f"{tree.folder_of(mod, tid.partition(':')[0])}:{tid.partition(':')[2]}"
         side.results.update({fold(t): r for t, r in run.results.items()})
         side.counts.update({fold(t): c for t, c in run.counts.items()})
         side.packages.update({tree.folder_of(mod, p): r for p, r in run.packages.items()})
@@ -128,9 +126,8 @@ def rerun(tree, test_ids, count, log, opts, alone=None):
         mod, pat = target
         run, _code = go_test(os.path.join(tree.root, mod), [pat], log, tmpdir=tree.tmp, count=count,
                              run_regex=run_regex(names), timeout_s=opts.timeout, race=opts.race)
-        for t, (runs, failed) in run.counts.items():
-            pkg, _, name = t.partition(":")
-            out[f"{tree.folder_of(mod, pkg)}:{name}"] = (runs, failed)
+        out.update({f"{tree.folder_of(mod, t.partition(':')[0])}:{t.partition(':')[2]}": c
+                    for t, c in run.counts.items()})
         if alone is not None:
             for pkg, r in run.packages.items():
                 if r == "fail" and pkg not in run.build_failed and \
@@ -153,6 +150,14 @@ def settle(side, tree, log, opts):
 
 
 # --- comparing ----------------------------------------------------------------------
+
+def head_results(head, head_state, new, new_reruns):
+    """{top-level id: pass | fail | skip | unstable} of the head, for other skills to read."""
+    out = {t: r for t, r in head.results.items() if t == top(t)}
+    out.update({t: "unstable" for t, s in head_state.items() if s == "flaky" and t in out})
+    out.update({t: "unstable" for t in new if new_reruns.get(t, (0, 1))[1]})
+    return dict(sorted(out.items()))
+
 
 def check(cid, items, why, status="fail"):
     if items:
@@ -251,7 +256,7 @@ def run(repo, base_ref, head_ref, opts, folder):
     base = git(repo, "merge-base", base_tip, head).strip()
     result = {"schema": 1, "skill": SKILL, "head": head, "base": base, "base_ref": base_ref,
               "base_tip": base_tip, "status": "pass", "checks": [], "needs_person": [], "notes": [],
-              "packages": [], "counts": {}}
+              "packages": [], "counts": {}, "results": {"head": {}}}
     notes = result["notes"]
     if head_ref == "HEAD" and git(repo, "status", "--porcelain", "--untracked-files=normal").strip():
         notes.append("uncommitted or untracked files are not tested: commit them and run again")
@@ -296,7 +301,8 @@ def run(repo, base_ref, head_ref, opts, folder):
             "head_tests": sum(r != "skip" for r in head_side.results.values()),
             "head_failed": len(head_state),
             "head_skipped": sum(r == "skip" for r in head_side.results.values()),
-            "base_tests": sum(r != "skip" for r in base_side.results.values()), "new_tests": len(new)})
+            "base_tests": sum(r != "skip" for r in base_side.results.values()), "new_tests": len(new)},
+            results={"head": head_results(head_side, head_state, new, new_reruns)})
         statuses = {c["status"] for c in checks}
         result["status"] = "fail" if "fail" in statuses else "unknown" if "unknown" in statuses else "pass"
         if result["counts"]["head_tests"] == 0 and result["status"] == "pass":
@@ -315,8 +321,8 @@ def run(repo, base_ref, head_ref, opts, folder):
 
 
 def _unknown(result, *why):
-    result["status"] = "unknown"
-    result["checks"] = [{"id": "T-run", "status": "unknown", "why": why[0], "evidence": list(why[1:])}]
+    result.update(status="unknown", checks=[{"id": "T-run", "status": "unknown", "why": why[0],
+                                             "evidence": list(why[1:])}])
     return result
 
 
@@ -361,21 +367,18 @@ def summary(result, path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tests.py", description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--repo", default=".")
-    ap.add_argument("--base")
-    ap.add_argument("--head", default="HEAD")
+    for name, default in (("--repo", "."), ("--base", None), ("--head", "HEAD"), ("--out", None)):
+        ap.add_argument(name, default=default)
     ap.add_argument("--all", action="store_true", help="run every package, not only the changed ones")
     ap.add_argument("--reruns", type=int, default=3, help="runs of a failing or new test (default 3)")
     ap.add_argument("--timeout", type=int, default=300, help="go test -timeout per package, in seconds")
     ap.add_argument("--race", action="store_true", help="run with the race detector")
-    ap.add_argument("--out")
     try:
         opts = ap.parse_args(argv)
     except SystemExit as e:
         return 3 if e.code else 0
     if opts.reruns < 0 or opts.timeout <= 0:
-        print(f"{SKILL}: --reruns must be 0 or more and --timeout more than 0", file=sys.stderr)
-        return 3
+        return print(f"{SKILL}: --reruns must be 0 or more and --timeout more than 0", file=sys.stderr) or 3
     try:
         repo = git(opts.repo, "rev-parse", "--show-toplevel").strip()
         head = git(repo, "rev-parse", "--verify", f"{opts.head}^{{commit}}").strip()
@@ -386,11 +389,9 @@ def main(argv=None):
             json.dump(result, f, indent=2, ensure_ascii=False)
             f.write("\n")
     except GitError as e:
-        print(f"{SKILL}: {e}", file=sys.stderr)
-        return 3
+        return print(f"{SKILL}: {e}", file=sys.stderr) or 3
     except Exception as e:                    # never exit 1 ("fail") for a crash
-        print(f"{SKILL}: internal error: {type(e).__name__}: {e}", file=sys.stderr)
-        return 3
+        return print(f"{SKILL}: internal error: {type(e).__name__}: {e}", file=sys.stderr) or 3
     print(summary(result, path))
     return {"pass": 0, "fail": 1}.get(result["status"], 2)
 

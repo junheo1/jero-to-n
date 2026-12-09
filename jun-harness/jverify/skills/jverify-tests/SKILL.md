@@ -36,7 +36,8 @@ python3 ~/.claude/skills/jverify-tests/scripts/tests.py [--base origin/main] [--
 | 3 | usage or git error, or an internal error |
 
 The result is `.git/jverify/<head>/jverify-tests/result.json`; every `go test` command
-and its output is in `test.log` next to it.
+and its output is in `test.log` next to it. Its `results.head` gives each top-level test
+of the head `pass`, `fail`, `skip` or `unstable` (jverify-acceptance reads it).
 
 ## Which packages run
 
