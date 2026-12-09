@@ -266,3 +266,54 @@ def append_lock(folder, acc_id, entry):
             f.write("\n")
         os.replace(target + ".tmp", target)
     return target, len(lock["history"])
+
+
+# --- objections ------------------------------------------------------------------------
+# <git common dir>/jverify/objections/<id>.json: {"schema": 1, "id", "entries": [{item,
+# reason, opened_at, by, head, closed_at, decision}]}; an entry with no closed_at is open.
+
+def objections_dir(repo):
+    return os.path.join(os.path.dirname(locks_dir(repo)), "objections")
+
+
+def load_objections(file):
+    """The objections in file, or None when there are none. One that cannot be read is
+    {"id", "entries": [], "broken": why}."""
+    stem = os.path.splitext(os.path.basename(file))[0]
+    try:
+        with open(file, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        return {"id": stem, "entries": [], "broken": str(e)}
+    if not (isinstance(data, dict) and data.get("schema") == 1 and data.get("id") == stem
+            and isinstance(data.get("entries"), list)
+            and all(isinstance(e, dict) and _int(e.get("item")) and isinstance(e.get("reason"), str)
+                    for e in data["entries"])):
+        return {"id": stem, "entries": [], "broken": "not the objections of this id"}
+    return data
+
+
+def open_objections(data):
+    """{item: reason} of the objections not closed yet."""
+    return {e["item"]: e["reason"] for e in (data or {}).get("entries", []) if not e.get("closed_at")}
+
+
+def change_objections(folder, acc_id, change):
+    """Run change(entries) on the objections of acc_id and write them; returns the file.
+    Never writes over a file that cannot be read."""
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, f"{acc_id}.json")
+    with open(target + ".guard", "a", encoding="utf-8") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        data = load_objections(target)
+        if data is not None and data.get("broken"):
+            raise AcceptanceError(f"{target} cannot be read ({data['broken']}); move it away first")
+        data = data or {"schema": 1, "id": acc_id, "entries": []}
+        change(data["entries"])
+        with open(target + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(target + ".tmp", target)
+    return target

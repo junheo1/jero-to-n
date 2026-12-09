@@ -22,8 +22,9 @@ Checks (`person`: passes, listed in needs_person for a person to look at):
   H-1  a commit (merges aside) that touches acceptance-kind files touches other files
        too, but those of [[replaces]]                                          -> fail
   A-1  the state of each item (items.py): one failed                         -> fail
-       one unverified or disputed                                            -> unknown
-       each needs-human item                                                 -> person
+       one unverified, or disputed (an open objection, objection.py); objections
+       that cannot be read or name no item of the file                       -> unknown
+       each needs-human or disputed item                                     -> person
   [[replaces]] not empty: existing tests are rewritten or deleted               -> person
 """
 import argparse
@@ -175,11 +176,20 @@ def run(repo, base_ref, head_ref, root):
     # A-1: the state of each item
     if valid:
         facts = items_mod.facts(root, head, base, defined)
+        file = os.path.join(accfile.objections_dir(repo), f"{acc['id']}.json")
+        objections = accfile.load_objections(file) or {}
+        facts.disputed = accfile.open_objections(objections)
         result["items"] = items_mod.states(data, facts)
         result["notes"] += facts.notes
-        checks.append(check("A-1", *items_mod.a1(result["items"])))
+        status, why, evidence = items_mod.a1(result["items"])
+        stray = sorted(set(facts.disputed) - {i["n"] for i in result["items"]})
+        odd = [f"{file} cannot be read: {objections['broken']}"] if objections.get("broken") else \
+            [f"an open objection to item {n}, which the acceptance file does not have" for n in stray]
+        checks.append(check("A-1", "unknown" if odd and status == "pass" else status, why, evidence + odd))
         person += [{"rule": "A-1", "evidence": f"item {i['n']}", "why": f"{i['reason']}: {i['criterion']}"}
                    for i in result["items"] if i["status"] == "needs-human"]
+        person += [{"rule": "A-1", "evidence": f"item {i['n']}", "why": f"objection: {i['reason']}"}
+                   for i in result["items"] if i["status"] == "disputed"]
     else:
         checks.append(check("A-1", "unknown" if added else "pass", "the items are not known: the acceptance "
                             "file is not valid or not the only one" if added else "no acceptance file"))

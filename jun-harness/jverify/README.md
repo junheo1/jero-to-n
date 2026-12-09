@@ -17,13 +17,14 @@
 | V6b | `jverify-review` | 재현 테스트를 쓰는 단계: 구현하지 않은 서브에이전트가 finding마다 재현 테스트를 쓰고(`repro.md`), `repros.py`가 답을 검사해 finding마다 한 번만 저장한다 | 머지됨 |
 | V7a | `jverify-acceptance` | 수용 파일 형식(A-0), 테스트 작성 서브에이전트(`writer.md`), 잠금(`lock.py`, `.git/jverify/locks/`), 잠금과 다른 수용 테스트·빠진 수용 파일(I-7), 수용 파일과 구현을 섞은 커밋(H-1) | 머지됨 |
 | V7b1 | `jverify-acceptance` | 항목 상태(A-1): jverify-tests의 head 결과와 jverify-mutation의 base 결과로 항목마다 verified, failed, unverified, needs-human을 정한다. 버그 수정 테스트는 base에서 실패해야 하고, refactor와 port는 통과해야 한다 | 머지 대기 |
-| V7b2 | jverify-acceptance | 이의 제기(disputed), 다른 스킬에서 `[[replaces]]` 처리, 수용 파일이 있는 변경의 등급 | 예정 |
+| V7b2a | `jverify-acceptance` | 이의 제기: 구현자가 `objection.py`로 항목에 이의를 열면 그 항목은 disputed(A-1 unknown)이고, 테스트 작성 쪽이나 사람이 결정을 `[[objections]]`에 적고 다시 잠가야 닫힌다 | 머지 대기 |
+| V7b2b | intake, tests, mutation, grade | 다른 스킬에서 `[[replaces]]`와 수용 테스트 처리, 수용 파일이 있는 변경의 등급 | 예정 |
 | V8 | `jverify-run` | grade를 먼저 돌리고 그 추천 목록의 스킬을 같은 커밋에 차례로 돌려 판정 하나(pass, fail, person)를 낸다. 인계 문서와 confirm/waive는 나중에 | 첫 판 머지됨 |
 
 스크립트가 있는 스킬은 결과를 `.git/jverify/<head-sha>/<스킬>/result.json`에 씁니다. 종료 코드는
 0 pass, 1 fail, 2 unknown, 3 오류입니다. 형식은 `plan.md` 4장에 있습니다.
 
-남은 순서는 V7b1 → V7b2입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`, `jverify-grade`, `jverify-acceptance`는 Python 3.11 이상이
+남은 순서는 V7b1 → V7b2a → V7b2b입니다. 한 번에 검증하려면 `jverify-run`을 씁니다(종료 코드 0 pass, 1 fail, 2 person, 3 오류). `jverify-intake`, `jverify-grade`, `jverify-acceptance`는 Python 3.11 이상이
 필요합니다(`jverify-tests`, `jverify-static`은 3.9 이상). `python3`가 그보다 오래됐으면 PATH의
 `python3.13`, `python3.12`, `python3.11` 가운데 실제로 3.11 이상인 첫 것으로 스스로 다시 실행하고,
 없으면 3으로 끝납니다.

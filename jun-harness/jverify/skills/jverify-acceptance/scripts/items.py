@@ -3,7 +3,8 @@ the same head and base: jverify-tests (`results.head`, each top-level test of th
 and jverify-mutation (`new_tests`, each new test run on the base's code). Reads files
 only; runs no code.
 
-An item's state is the worst of its checks' states, in the order of ORDER."""
+An item's state is the worst of its checks' states, in the order of ORDER; an item with
+an open objection (objection.py) is disputed whatever its checks say."""
 import json
 import os
 import re
@@ -30,10 +31,12 @@ BY_TYPE["port"] = BY_TYPE["refactor"]
 class Facts:
     """tests: {test id: pass|fail|skip|unstable} or None (not known); base: {test id:
     jverify-mutation's new_tests row} or None; defined: the test ids the acceptance
-    tests define; notes: why a skill's result was not used."""
+    tests define; notes: why a skill's result was not used; disputed: {item n: reason}
+    of the open objections."""
 
-    def __init__(self, tests=None, base=None, defined=(), notes=()):
+    def __init__(self, tests=None, base=None, defined=(), notes=(), disputed=None):
         self.tests, self.base, self.defined, self.notes = tests, base, set(defined), list(notes)
+        self.disputed = dict(disputed or {})
 
 
 def load(root, skill, head, base):
@@ -126,7 +129,9 @@ def states(data, facts):
                 kind = next(k for k in ("cmd", "suite", "differential") if k in check)
                 ref, state, why = f"{kind}:{check[kind]}", "needs-human", f"{kind}-not-run"
             rec["checks"].append({"ref": ref, "status": state, "reason": why})
-        if item["kind"] == "human":
+        if item["n"] in facts.disputed:
+            rec.update(status="disputed", reason=facts.disputed[item["n"]])
+        elif item["kind"] == "human":
             rec.update(status="needs-human", reason=item["reason"])
         elif not rec["checks"]:
             rec.update(status="unverified", reason="no-checks")

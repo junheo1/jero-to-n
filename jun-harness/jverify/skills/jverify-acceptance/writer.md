@@ -46,6 +46,18 @@ Your prompt gives:
 6. Lock them: `python3 ~/.claude/skills/jverify-acceptance/scripts/lock.py <id>`. It must
    print `locked <id>`; if it refuses, fix what it names and lock again.
 
+## When your prompt also gives `objection: <item>: <reason>`
+
+The tests are written and locked; the implementer says the test of that item is wrong.
+Decide from the criterion and the public interfaces alone, as above: do not read the
+implementation. If the test is wrong, fix it; if it is right, leave it. Add to the
+acceptance file `[[objections]]` with `item`, `by = "test-side"`, `decision` (one sentence:
+what you decided and why) and `date`. Commit the acceptance file and your test files
+alone, lock again (step 6), then close the objection:
+`python3 ~/.claude/skills/jverify-acceptance/scripts/objection.py --close <id> <item>`. It
+must print `closed`. If you cannot decide from the criterion, change nothing and say so:
+a person decides.
+
 ## Answer
 
 In at most 15 lines: the commit, the lock line, each item with its test (or why none),

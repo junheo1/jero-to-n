@@ -19,6 +19,7 @@ import accfile
 import acceptance
 import items
 import lock as lock_mod
+import objection as objection_mod
 import repo as repo_mod
 
 ID = "CACHE-1"
@@ -123,9 +124,11 @@ class Real(unittest.TestCase):
     def setUpClass(cls):
         cls.repo = repo_mod.Repo(repo_mod.ClassCleanup(cls))
         cls.locks = Path(cls.repo.path, ".git", "jverify", "locks")
+        cls.objections = Path(cls.repo.path, ".git", "jverify", "objections")
 
     def setUp(self):
         shutil.rmtree(self.locks, True)
+        shutil.rmtree(self.objections, True)
         for skill in (items.TESTS, items.MUTATION):
             shutil.rmtree(self.repo.out.parent / skill, True)
 
@@ -163,6 +166,16 @@ class Real(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = lock_mod.main(["--repo", self.repo.path, "--base", "origin/main", *args])
         return code, err.getvalue()
+
+    def object(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = objection_mod.main(["--repo", self.repo.path, *args])
+        return code, out.getvalue() + err.getvalue()
+
+    def decide(self, text):
+        """The test side's commit on top of HEAD: the acceptance file with a decision."""
+        return self.repo.change({FILE: text}, parent=self.repo.git("rev-parse", "HEAD"))
 
     def check(self, base="origin/main"):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -407,6 +420,78 @@ class Real(unittest.TestCase):
         self.assertEqual((code, result["items"][0]["reason"]), (0, "jverify-mutation-not-run"))
 
 
+    def test_an_open_objection_makes_its_item_disputed(self):
+        self.locked_and_implemented()
+        self.found("pass", "killed")
+        self.assertEqual(self.object(ID, "1", "the  test expects\nthe newest entry")[0], 0)
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["A-1"]), (2, "unknown"), result["checks"])
+        self.assertEqual((result["items"][0]["status"], result["items"][0]["reason"]),
+                         ("disputed", "the test expects the newest entry"))
+        self.assertIn(("item 1", "objection: the test expects the newest entry"),
+                      [(p["evidence"], p["why"]) for p in result["needs_person"]])
+
+    def test_an_objection_is_closed_only_by_a_locked_decision(self):
+        self.locked_and_implemented()
+        self.found("pass", "killed")
+        self.assertEqual(self.object(ID, "1", "wrong")[0], 0)
+        code, text = self.object("--close", ID, "1")
+        self.assertEqual(code, 1)
+        self.assertIn("records no decision", text)
+        decision = '[[objections]]\nitem = 1\nby = "test-side"\ndecision = "The test is right."\ndate = 2026-12-10\n'
+        self.decide(GOOD + decision)
+        code, text = self.object("--close", ID, "1")
+        self.assertEqual(code, 1)                         # the decision is not locked yet
+        self.assertIn("does not match", text)
+        self.assertEqual(self.lock(ID)[0], 0)
+        code, text = self.object("--close", ID, "1")
+        self.assertEqual(code, 0, text)
+        self.assertIn("The test is right.", text)
+        self.found("pass", "killed")
+        code, result = self.check()
+        self.assertEqual((code, result["items"][0]["status"]), (0, "verified"), result["checks"])
+        self.assertIn("closed", self.object("--list", ID)[1])
+        # a second objection to the same item needs a decision of its own
+        self.assertEqual(self.object(ID, "1", "still wrong")[0], 0)
+        self.assertEqual(self.object("--close", ID, "1")[0], 1)
+        self.decide(GOOD + decision + decision.replace("is right", "was fixed"))
+        self.lock(ID)
+        code, text = self.object("--close", ID, "1")
+        self.assertEqual(code, 0, text)
+        self.assertIn("The test was fixed.", text)
+
+    def test_objection_refuses_what_it_cannot_record(self):
+        self.locked_and_implemented()
+        for args in ((ID, "9", "no such item"), (ID, "1", "  "), ("NOPE-1", "1", "x"), ("../x", "1", "x")):
+            self.assertEqual(self.object(*args)[0], 1, args)
+        self.assertEqual(self.object(ID, "1", "x")[0], 0)
+        self.assertEqual(self.object(ID, "1", "again")[0], 1)          # one open objection per item
+        self.assertEqual(self.object("--close", ID, "2")[0], 1)        # none open for item 2
+        for args in ((ID,), (ID, "1"), ("--close", ID, "1", "x"), ("--list", ID, "1"), (ID, "one", "x")):
+            self.assertEqual(self.object(*args)[0], 3, args)
+
+    def test_objections_that_cannot_be_read_are_unknown_and_never_written_over(self):
+        self.locked_and_implemented()
+        self.found("pass", "killed")
+        self.objections.mkdir(parents=True)
+        (self.objections / f"{ID}.json").write_text("{")
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["A-1"]), (2, "unknown"))
+        self.assertEqual(self.object(ID, "1", "x")[0], 1)
+        self.assertEqual((self.objections / f"{ID}.json").read_text(), "{")
+
+    def test_an_objection_to_an_item_the_file_no_longer_has_is_unknown(self):
+        self.locked_and_implemented()
+        self.found("pass", "killed")
+        self.assertEqual(self.object(ID, "2", "x")[0], 0)
+        self.decide(GOOD.split("[[items]]\nn = 2")[0])     # the test side drops item 2
+        self.lock(ID)
+        self.found("pass", "killed")
+        code, result = self.check()
+        self.assertEqual((code, self.status(result)["A-1"]), (2, "unknown"), result["checks"])
+        self.assertIn("item 2, which the acceptance file does not have", result["checks"][-1]["evidence"][0])
+
+
 class Items(unittest.TestCase):
     """items.py without git: the state of one check and of an item."""
 
@@ -440,6 +525,13 @@ class Items(unittest.TestCase):
         self.assertEqual(items.test_state(REF, facts, "bugfix"), ("unverified", "not-an-acceptance-test"))
         facts = items.Facts({REF: "pass"}, {}, [REF])
         self.assertEqual(items.test_state(REF, facts, "bugfix"), ("needs-human", "not-checked-on-base"))
+
+    def test_an_open_objection_wins_over_the_checks_and_a_human_item(self):
+        facts = items.Facts({REF: "fail"}, {}, [REF], disputed={1: "wrong test", 2: "not for a person"})
+        got = items.states(good(), facts)
+        self.assertEqual([(i["status"], i["reason"]) for i in got],
+                         [("disputed", "wrong test"), ("disputed", "not for a person")])
+        self.assertEqual(items.a1(got)[0], "unknown")
 
     def test_an_item_takes_its_worst_check(self):
         data = good()
