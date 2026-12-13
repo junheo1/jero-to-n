@@ -2,6 +2,10 @@
 
 Date: 2026-12-06 · Source: interview
 
+> Superseded in part (2026-12-13): the sync described here (the outbox lists, `upstream/`,
+> `offer.sh`, `receive.sh --take/--keep`) was removed. `scripts/receive.sh` now adds what the
+> vault copy has and this repository lacks; see "Receive from the vault" in the root README.
+
 ## Problem
 
 I keep my AI settings in two repositories: the company one, `ai-tools` (A), and the personal

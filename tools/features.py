@@ -20,8 +20,8 @@ import srcfiles
 NAME_RE = re.compile(r"^(harness|skills)/[a-z0-9]+(-[a-z0-9]+)*$")
 KINDS = ("harness", "skills")
 # Folders under a kind folder that are not features. skills/jverify is a set of skills with
-# its own tests and its own install (skills/jverify/install.sh); nothing here installs,
-# receives or offers it.
+# its own tests and its own install (skills/jverify/install.sh); nothing here installs
+# or receives it.
 NOT_FEATURES = {"skills/jverify": "it has its own install: skills/jverify/install.sh"}
 _DESC_RE = re.compile(r'^description = "([^"\\\x00-\x1f\x7f]*)"$')
 _REQ_RE = re.compile(r'^requires = \[((?:"[^"\\\x00-\x1f]*"(?:, "[^"\\\x00-\x1f]*")*)?)\]$')

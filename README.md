@@ -14,8 +14,7 @@ harness/<feature>/    one harness feature: agents/, hooks/, rules/, files/, a se
                       (not installed). harness/core holds the global settings.
 skills/<name>/         one skill, linked as a whole. Skills are flat: the making-slides
                       sub-skills and the five jreview skills are siblings.
-upstream/             B's outbox towards A (upstream/README.md gives the form)
-scripts/              install.sh, receive.sh, offer.sh, test.sh, features.list.example
+scripts/              install.sh, receive.sh, test.sh, features.list.example
 tools/                the Python modules the scripts use
 tests/                tests of scripts/ and tools/
 reports/              research output (to leave the repository later)
@@ -28,7 +27,7 @@ features it needs, as `harness/<name>` or `skills/<name>`).
 
 `skills/jverify/` is not a feature: it holds the nine `jverify-*` skills with their shared
 tests, and its own install (`skills/jverify/install.sh` puts `~/.claude/skills/jverify-*` in
-place). `scripts/install.sh`, `receive.sh` and `offer.sh` leave it and those entries alone,
+place). `scripts/install.sh` and `receive.sh` leave it and those entries alone,
 and a `features.list` cannot name it.
 
 ## Install on a machine
@@ -81,39 +80,36 @@ Values that differ per machine stay outside the repository:
 - jflow: `~/.config/jflow/config.json` (`harness/jflow/README.md`); without it jflow stays off.
 - making-slides: `~/.config/making-slides/config.yaml` (below).
 
-## Sync
+## Receive from the vault
 
-### A to B
-
-A writes the changed feature folders, `outbox.list` (a hash per file) and `CHANGES.md` into
-the vault folder C. In B:
-
-```
-scripts/receive.sh --from <C>            # dry run: what would be added, changed, deleted
-scripts/receive.sh --apply --from <C>    # write into the work tree; nothing is committed
-git diff                                 # read it, then commit
-scripts/install.sh --apply               # rebuild dist/ (and --link if entries changed)
-```
-
-`receive.sh` stops before writing anything on a vault that is not fully synced, a secret, an
-uncommitted change in a feature it would write, or a feature changed on both sides since the
-recorded base; `--take <kind>/<name>` or `--keep <kind>/<name>` decides such a conflict.
-Received content is live as soon as it is written, because `dist/` links into the feature
-folders. To review it first, receive into a separate worktree:
-`git worktree add ../jero-to-n-recv && scripts/receive.sh --apply --from <C> --repo ../jero-to-n-recv`,
-review and commit there, then merge.
-
-### B to A
-
-`upstream/` is B's outbox; A reads it with git.
+A publishes its copy into the vault folder in its own layout: `skills/<name>/`,
+`harness/` and `scripts/` (with `DEPLOYED`, written last). `receive.sh` adds to this
+repository what that copy has and this repository does not:
 
 ```
-scripts/offer.sh <kind>/<name>           # copy the feature to upstream/ with a change note
-scripts/offer.sh --check                 # fails while a note says TODO or a copy is stale
-scripts/offer.sh --clear <kind>/<name>   # A has taken it: remove that entry only
+scripts/receive.sh --from <vault folder>            # dry run: what would be added, what differs
+scripts/receive.sh --apply --from <vault folder>    # copy the missing items; nothing is committed
+git status                                          # read it, then commit
+scripts/install.sh --apply                          # rebuild dist/ (and --link if entries changed)
 ```
 
-Known gap: when B deletes a feature, nothing tells A. There is no delete note in `upstream/`.
+- An item is a skill folder, an agent, hook or rule file, or a file or folder of the Claude
+  config folder. Where each goes is in the head of `tools/receiver.py`: a skill to
+  `skills/<name>`; an agent, hook or rule to the harness feature its name starts with
+  (`jflow3-chief.md` to `harness/jflow3/agents/`), else to `harness/core`; a folder
+  `claude/<name>/` to `harness/<name>/files/<name>/`.
+- An item this repository already has is never written, also when it differs. The run names
+  it (`differs: ... (B is kept)`) with the files that differ; nothing records which side is
+  newer, so compare by hand and copy what you want.
+- A new feature folder gets a `feature.toml` (a harness one with a `TODO` description). Add
+  it to `features.list` to install it; a new hook needs its command in a `settings.json`
+  fragment, written by hand.
+- Never received: `harness/claude/settings.json` (this repository keeps a fragment per
+  feature) and `scripts/` (A's deploy scripts).
+- It stops before writing anything when `scripts/DEPLOYED` is missing (the vault is not
+  fully synced), or on a symlink or a secret in what it would add.
+
+There is no path back to A in this repository: A reads it with git.
 
 ## making-slides on macOS
 
@@ -157,8 +153,8 @@ scripts/test.sh --only skills/making-slides
 ```
 
 `scripts/test.sh` runs shellcheck, a compile check of `tools/*.py` (and pyflakes when
-installed), the secret scan of `harness/ skills/ upstream/`, `tests/test_tools.py`,
-`tests/test_install.sh`, `tests/test_receive.sh`, `tests/test_offer.sh`, and every
+installed), the secret scan of `harness/ skills/`, `tests/test_tools.py`,
+`tests/test_install.sh`, `tests/test_receive.sh`, and every
 `harness/*/tests/run.sh` and `skills/*/tests/run.sh`. The script tests use temp homes and
 temp copies of the repository; none touches the real config folder or the vault.
 

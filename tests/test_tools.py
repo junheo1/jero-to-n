@@ -1,4 +1,4 @@
-"""Unit tests of the Python modules in tools/ used by scripts/install.sh, receive.sh, offer.sh.
+"""Unit tests of the Python modules in tools/ used by scripts/install.sh and receive.sh.
 
 Run: python3 -m unittest tests/test_tools.py   (from the repository root; Python 3.9 or later)
 """
@@ -15,10 +15,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.dont_write_bytecode = True
 
 import features  # noqa: E402
-import outbox  # noqa: E402
 import secretscan  # noqa: E402
 import settings_merge  # noqa: E402
-import treehash  # noqa: E402
 
 try:
     import tomllib
@@ -138,91 +136,6 @@ class SettingsMergeTest(unittest.TestCase):
         b = {"k": {"l": [2]}}
         settings_merge.merge_fragments([("harness/a", a), ("harness/b", b)])
         self.assertEqual(a, {"k": {"l": [1]}})
-
-
-class TreeHashTest(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.d = Path(self.tmp.name)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def make(self, root, files):
-        for rel, text in files.items():
-            p = Path(root) / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(text)
-
-    def test_hash_rules(self):
-        a, b = self.d / "a", self.d / "b"
-        self.make(a, {"x.txt": "1", "sub/y.py": "2"})
-        self.make(b, {"x.txt": "1", "sub/y.py": "2", ".DS_Store": "junk", "sub/__pycache__/y.pyc": "c",
-                      "z.pyc": "c"})
-        os.chmod(b / "x.txt", 0o755)
-        self.assertEqual(treehash.tree_of_folder(a), treehash.tree_of_folder(b))
-        (b / "x.txt").write_text("changed")
-        self.assertNotEqual(treehash.tree_of_folder(a), treehash.tree_of_folder(b))
-
-    def test_lines_form(self):
-        a = self.d / "a"
-        self.make(a, {"x": "1"})
-        lines = treehash.file_lines(a, ["x"])
-        self.assertEqual(lines, [treehash.sha_file(a / "x") + "  x"])
-        self.assertEqual(treehash.tree_of_folder(a), treehash.tree_of_lines(lines))
-
-    def test_symlink_refused(self):
-        a = self.d / "a"
-        self.make(a, {"x": "1"})
-        os.symlink("x", a / "l")
-        with self.assertRaises(treehash.TreeError):
-            treehash.tree_of_folder(a)
-
-
-class OutboxTest(unittest.TestCase):
-    SHA = "a" * 64
-
-    def render(self, feats, deletes=()):
-        return outbox.render(feats, deletes)
-
-    def test_round_trip(self):
-        text = self.render([("harness/jflow", None, [(self.SHA, "hooks/g.py")])], [("skills/old", "b" * 64)])
-        self.assertTrue(text.startswith("# jero-to-n outbox v1\n"))
-        self.assertIn("feature harness/jflow base none\n", text)
-        self.assertIn(f"{self.SHA}  harness/jflow/hooks/g.py\n", text)
-        entries = outbox.parse(text)
-        self.assertEqual(entries[0], {"kind": "feature", "name": "harness/jflow", "base": None,
-                                      "files": {"hooks/g.py": self.SHA}})
-        self.assertEqual(entries[1], {"kind": "delete", "name": "skills/old", "base": "b" * 64, "files": {}})
-
-    def test_digest(self):
-        text = self.render([("skills/tdd", None, [(self.SHA, "SKILL.md")])])
-        with self.assertRaises(outbox.OutboxError):
-            outbox.parse(text.replace("SKILL.md", "SKILL.mx"))
-        with self.assertRaises(outbox.OutboxError):
-            outbox.parse("\n".join(text.splitlines()[:-1]) + "\n")
-
-    def bad(self, path, name="skills/tdd"):
-        lines = ["# jero-to-n outbox v1", f"feature {name} base none", f"{self.SHA}  {path}"]
-        text = "\n".join(lines) + "\n" + outbox.digest_line(lines) + "\n"
-        with self.assertRaises(outbox.OutboxError) as cm:
-            outbox.parse(text)
-        return str(cm.exception)
-
-    def test_path_stops(self):
-        self.bad("skills/tdd/../x")
-        self.bad("/etc/passwd")
-        self.bad("skills/other/SKILL.md")
-        self.bad("skills/tdd/café.md")
-        self.bad("skills/tdd/a//b")
-        self.bad("skills/tdd/SKILL.md", name="skills/Tdd")
-
-    def test_case_clash(self):
-        lines = ["# jero-to-n outbox v1", "feature skills/tdd base none",
-                 f"{self.SHA}  skills/tdd/A.md", f"{self.SHA}  skills/tdd/a.md"]
-        text = "\n".join(lines) + "\n" + outbox.digest_line(lines) + "\n"
-        with self.assertRaises(outbox.OutboxError):
-            outbox.parse(text)
 
 
 class SecretScanTest(unittest.TestCase):
