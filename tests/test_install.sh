@@ -175,8 +175,10 @@ stop_case "stop: a reserved name in files/" "files/settings.json"
 rm -r harness/other/files
 echo '{"permissions": []}' > harness/other/settings.json
 stop_case "stop: settings fragments with different types under one key" "'permissions' is object"
-echo '{"model": "fable"}' > harness/other/settings.json
-stop_case "stop: settings fragments with different scalar values" "'model' is \"opus\""
+# The value core gives is read, not written here: core's model changes over time.
+CORE_MODEL="$(python3 -c 'import json; print(json.load(open("harness/core/settings.json"))["model"])')"
+echo '{"model": "not-the-core-model"}' > harness/other/settings.json
+stop_case "stop: settings fragments with different scalar values" "'model' is \"$CORE_MODEL\""
 rm harness/other/settings.json; mkdir harness/other/scripts; echo x > harness/other/scripts/a.sh
 stop_case "stop: an unknown top-level name in a harness feature" "harness/other/scripts"
 rm -r harness/other/scripts
@@ -256,7 +258,7 @@ if [ "$c1" -eq 0 ] && [ "$RC" -eq 1 ] && has "differs: .claude/settings.json"; t
 n="--machine-settings naming no file merges nothing and says so"
 run "${I[@]}" --apply --list "$L" --dist "$D" --machine-settings "$TMP/none.json"
 if [ "$RC" -eq 0 ] && has "no machine settings at $TMP/none.json; nothing merged" \
-  && grep -q '"model": "opus"' "$D/.claude/settings.json" && [ -z "$(find "$TMP/replaced" -newer "$M" -name settings.json 2>/dev/null)" ]; then ok "$n"; else no "$n"; fi
+  && grep -q "\"model\": \"$CORE_MODEL\"" "$D/.claude/settings.json" && [ -z "$(find "$TMP/replaced" -newer "$M" -name settings.json 2>/dev/null)" ]; then ok "$n"; else no "$n"; fi
 
 echo '{"model": ' > "$M"
 stop_case_m() {
