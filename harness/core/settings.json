@@ -390,6 +390,7 @@
   "agentPushNotifEnabled": true,
   "cleanupPeriodDays": 180,
   "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
   "theme": "dark-ansi",
   "statusLine": {
     "type": "command",
