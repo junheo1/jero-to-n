@@ -101,7 +101,9 @@ scripts/install.sh --apply                          # rebuild dist/ (and --link 
 - An item this repository already has is never written, also when it differs. The run names
   it (`differs: ... (B is kept)`) with the files that differ; nothing records which side is
   newer, so compare by hand and copy what you want.
-- A new feature folder gets a `feature.toml` (a harness one with a `TODO` description). Add
+- A new feature folder gets a `feature.toml`: a harness one with a `TODO` description, a
+  skill with the skill features its `SKILL.md` names in backticks as `requires`. The vault
+  sync keeps no file modes, so a copied file is executable when it starts with `#!`. Add
   it to `features.list` to install it; a new hook needs its command in a `settings.json`
   fragment, written by hand.
 - Never received: `harness/claude/settings.json` (this repository keeps a fragment per

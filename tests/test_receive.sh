@@ -46,8 +46,9 @@ if ! has "jverify-basics"; then ok "$n"; else no "$n"; fi
 
 # --- new items ----------------------------------------------------------------------------
 mkdir -p "$V/skills/new-skill/scripts" "$V/skills/new-skill/__pycache__" "$V/skills/THIRD_PARTY"
-printf -- '---\nname: new-skill\ndescription: Does a "new" thing. Use when asked.\n---\n# New\n' > "$V/skills/new-skill/SKILL.md"
-printf '#!/bin/sh\necho hi\n' > "$V/skills/new-skill/scripts/run.sh"; chmod +x "$V/skills/new-skill/scripts/run.sh"
+# shellcheck disable=SC2016  # the backticks are text of the SKILL.md
+printf -- '---\nname: new-skill\ndescription: Does a "new" thing alpha beta gamma delta alpha beta gamma delta alpha beta gamma delta alpha beta gamma delta alpha beta gamma delta alpha beta gamma delta. Use when asked.\n---\n# New\nLoad `tdd`, then `unslop`, never `not-there` or `jverify-basics`.\n' > "$V/skills/new-skill/SKILL.md"
+printf '#!/bin/sh\necho hi\n' > "$V/skills/new-skill/scripts/run.sh"
 echo junk > "$V/skills/new-skill/.DS_Store"; echo junk > "$V/skills/new-skill/__pycache__/x.pyc"
 echo x > "$V/skills/THIRD_PARTY/LICENSE"; echo x > "$V/skills/README.md"
 mkdir -p "$V/harness/claude/agents" "$V/harness/claude/flowx/bin"
@@ -69,17 +70,21 @@ if [ "$RC" -eq 0 ] && has "add: skills/new-skill (2 files)" && has "add: harness
 n="a folder without SKILL.md and a loose file in skills/ are left out and named"
 if has "not received: skills/THIRD_PARTY" && has "not received: skills/README.md"; then ok "$n"; else no "$n"; fi
 
-n="--apply writes the new items, with modes, without junk, and commits nothing"
+n="--apply writes the new items, a #! file executable, without junk, and commits nothing"
 run "${R[@]}" --apply
 if [ "$RC" -eq 0 ] && has "receive: added 7 item(s); nothing is committed" \
   && [ -x skills/new-skill/scripts/run.sh ] && [ ! -e skills/new-skill/.DS_Store ] && [ ! -e skills/new-skill/__pycache__ ] \
-  && [ -f harness/flowx/files/flowx/bin/flowx ] && [ -f harness/core/hooks/new_guard.py ] \
+  && [ -f harness/flowx/files/flowx/bin/flowx ] && [ ! -x harness/flowx/files/flowx/bin/flowx ] \
+  && [ -f harness/core/hooks/new_guard.py ] \
   && [ -z "$(git -C "$W" diff --cached --name-only)" ] && [ -z "$(git -C "$W" diff --name-only)" ]; then ok "$n"; else no "$n"; fi
 
 n="a new feature gets a feature.toml that the tools read"
 run python3 -c 'import sys; sys.path.insert(0, "tools"); import features
-print(features.read_feature(".", "skills/new-skill")["description"]); print(features.read_feature(".", "harness/flowx"))'
-if [ "$RC" -eq 0 ] && has "Does a new thing" && has "TODO: describe harness/flowx" && has "'requires': ['harness/core']"; then ok "$n"; else no "$n"; fi
+f = features.read_feature(".", "skills/new-skill"); d = f["description"]
+print(d); print("cut at a word:", len(d) <= 120 and d.endswith(("alpha", "beta", "gamma", "delta")))
+print(f["requires"]); print(features.read_feature(".", "harness/flowx"))'
+if [ "$RC" -eq 0 ] && has "Does a new thing" && has "cut at a word: True" && has "TODO: describe harness/flowx" \
+  && has "'requires': ['harness/core']" && has "['skills/tdd', 'skills/unslop']"; then ok "$n"; else no "$n"; fi
 
 n="a second run adds nothing"
 before="$(state)"

@@ -20,7 +20,9 @@ Where an item goes in B, and when B "has" it (then B's is kept, also when it dif
   harness/AGENTS.md            harness/core/AGENTS.md           that file
 <owner> is the feature whose name starts the item's name (jflow3-chief.md, jflow3_guard.py:
 jflow3) when B has harness/<owner> or the vault has claude/<owner>/; otherwise core.
-A feature folder that is new gets a feature.toml.
+A feature folder that is new gets a feature.toml; a new skill's "requires" are the skill
+features its SKILL.md names in backticks. The vault sync keeps no file modes, so a copied file
+is executable when it starts with #!.
 
 Everything is planned first; a stop prints "stop: <reason>" and "next: <step>" and nothing is
 written. Exit codes: 0 done or nothing to do, 1 stop, 2 usage.
@@ -96,7 +98,9 @@ def skill_description(folder, name):
     text = (folder / "SKILL.md").read_text(encoding="utf-8", errors="replace")
     m = re.search(r"^description:\s*(.+)$", text.split("\n---", 1)[0], re.M)
     line = re.sub(r'["\\\x00-\x1f\x7f]', "", m.group(1)).strip() if m else ""
-    line = line.split(". ")[0].rstrip(".")[:120].strip()
+    line = line.split(". ")[0].rstrip(".").strip()
+    if len(line) > 120:  # cut at a word, not inside one
+        line = line[:121].rsplit(" ", 1)[0].rstrip(" ,;:")
     return line or f"The skill {name} (received from the vault)"
 
 
@@ -157,15 +161,25 @@ def plan(repo, vault):
     return adds, differs, same, left
 
 
+def skill_requires(repo, folder, name, coming):
+    """The other skill features that SKILL.md names in backticks: in B already or coming."""
+    text = (folder / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+    found = {f"skills/{n}" for n in re.findall(r"`([a-z0-9]+(?:-[a-z0-9]+)*)`", text)}
+    return sorted(f for f in found - {name}
+                  if f in coming or (repo / f / "feature.toml").is_file())
+
+
 def new_features(repo, adds):
     """{feature folder: feature.toml text} of the feature folders the adds create."""
     out = {}
+    coming = {dst for _src, dst in adds if dst.startswith("skills/")}
     for src, dst in adds:
         name = "/".join(dst.split("/")[:2])
         if (repo / name).exists() or name in out:
             continue
         if name.startswith("skills/"):
-            out[name] = f'description = "{skill_description(src, name)}"\nrequires = []\n'
+            needs = ", ".join(f'"{r}"' for r in skill_requires(repo, src, name, coming))
+            out[name] = f'description = "{skill_description(src, name)}"\nrequires = [{needs}]\n'
         else:
             out[name] = (f'description = "TODO: describe {name} (received from the vault)"\n'
                          'requires = ["harness/core"]\n')
@@ -209,7 +223,9 @@ def receive(a):
         target = repo / dst
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, target)
-        shutil.copymode(src, target)
+        with open(src, "rb") as f:  # the vault sync drops modes: a script is one that starts with #!
+            script = f.read(2) == b"#!"
+        os.chmod(target, 0o755 if script else 0o644)
     for name, text in tomls.items():
         (repo / name / "feature.toml").write_text(text, encoding="utf-8")
     print(f"receive: added {len(adds)} item(s); nothing is committed")
