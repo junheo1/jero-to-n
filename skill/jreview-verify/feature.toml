@@ -1,2 +1,0 @@
-description = "Verifies jreview candidates with independent subagents and writes the report"
-requires = ["skill/jreview"]

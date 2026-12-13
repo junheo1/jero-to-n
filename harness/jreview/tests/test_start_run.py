@@ -8,7 +8,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
-SKILLS = os.path.join(ROOT, "skill")
+SKILLS = os.path.join(ROOT, "skills")
 COPIES = [os.path.join(SKILLS, name, "bin", "start_run.py")
           for name in ("jreview-find", "jreview-intent")]
 SCRIPT = COPIES[0]

@@ -14,7 +14,7 @@ dist/ layout:
   dist/.claude/settings.json, AGENTS.md            generated files
   dist/.claude/CLAUDE.md -> AGENTS.md              generated link
   dist/.claude/{agents,hooks,rules}/<item>         relative links into harness/<f>/<kind>/<item>
-  dist/.claude/skills/<name>                       relative link into skill/<name>
+  dist/.claude/skills/<name>                       relative link into skills/<name>
   dist/.claude/<top entry of files/>               relative link into harness/<f>/files/<entry>
 Config folder links: DIR/<top entry> -> <real path of dist>/.claude/<entry>, except agents/
 and skills/, which are real folders with one link per item.
@@ -123,7 +123,7 @@ def plan_dist(repo, names, machine_path, plan):
         except Exception as e:  # srcfiles.SourceError and git failures
             plan.stop(f"{n}: cannot list its files: {e}", "fix the folder")
             continue
-        if n.startswith("skill/"):
+        if n.startswith("skills/"):
             if "SKILL.md" not in files:
                 plan.stop(f"{n} has no SKILL.md", f"add {n}/SKILL.md, or remove {n} from the list")
                 continue

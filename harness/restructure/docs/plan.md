@@ -48,7 +48,7 @@ harness/
   jreview/     feature.toml files/jreview/{settings.yaml,roles/,references/,templates/} docs/ README.md
   jverify/     feature.toml README.md docs/ (incl. docs/research.md)   installs nothing
   restructure/ feature.toml docs/{spec,plan,plan-review}.md            installs nothing
-skill/
+skills/
   making-slides/ outlining-talks/ drawing-diagrams/ building-decks/ reviewing-slides/
   correct/ tdd/ technical-writing/ unslop/ spec-interview/ jreview/   (each with feature.toml)
 upstream/    README.md BASES  (+ <kind>/<name>/ and <kind>/<name>.md per offered feature)
@@ -76,21 +76,21 @@ reports/     unchanged (a later pull request)
 | generated `dist/.claude/CLAUDE.md` (`@AGENTS.md`) | generated link `dist/.claude/CLAUDE.md -> AGENTS.md` (choice 6) |
 | `jun-harness/claude/jflow/**` | `harness/jflow/files/jflow/**`, unchanged |
 | `mac-harness/claude/jflow/config.mac.json` | removed in PR 3; per-machine `~/.config/jflow/config.json` (choice 18) |
-| `jun-harness/jreview/SKILL.md`, `bin/check_findings.py` | `skill/jreview/` (SKILL.md paths changed, choice 14) |
-| `jun-harness/jreview/tests/{test_check_findings.py,fixtures/,fake-codex/}` | `skill/jreview/tests/` |
-| `jun-harness/jreview/tests/make_scratch.sh` | `skill/jreview/tests/`, **changed**: settings source (step 2.2) |
+| `jun-harness/jreview/SKILL.md`, `bin/check_findings.py` | `skills/jreview/` (SKILL.md paths changed, choice 14) |
+| `jun-harness/jreview/tests/{test_check_findings.py,fixtures/,fake-codex/}` | `skills/jreview/tests/` |
+| `jun-harness/jreview/tests/make_scratch.sh` | `skills/jreview/tests/`, **changed**: settings source (step 2.2) |
 | `jun-harness/jreview/install.sh`, `tests/test_install.sh` | removed |
 | `jun-harness/jreview/{settings.yaml,roles/,references/,templates/}` | `harness/jreview/files/jreview/` → `~/.claude/jreview/` |
 | `jun-harness/jreview/{spec,plan,plan-review*,impl-review*}.md` | `harness/jreview/docs/` |
 | `jun-harness/jreview/README.md` | `harness/jreview/README.md` (paths updated) |
 | `jun-harness/jverify/{spec,design,plan,plan-review*}.md`, `README.md` | `harness/jverify/docs/`, `harness/jverify/README.md` |
 | `jun-harness/jverify/` tool folders (in progress) | placed by the jverify work (choice 17; section 8) |
-| `jun-skills/{correct,tdd,technical-writing,unslop,spec-interview}/` | `skill/<same>/` |
-| `jun-skills/making-slides/` without `skills/` | `skill/making-slides/` (stale paths fixed, step 2.3) |
-| `jun-skills/making-slides/skills/<sub>/` (4) | `skill/<sub>/` |
-| `jun-skills/THIRD_PARTY/pstack-LICENSE` | `skill/{unslop,tdd,correct,technical-writing}/LICENSE` |
-| `jun-skills/THIRD_PARTY/mattpocock-LICENSE` | `skill/spec-interview/LICENSE` (its `SKILL.md:161` updated) |
-| `jun-skills/README.md` | making-slides part → `skill/making-slides/README.md`; import parts → each imported skill's `README.md`; "Working rules" (A's `update.sh`) dropped |
+| `jun-skills/{correct,tdd,technical-writing,unslop,spec-interview}/` | `skills/<same>/` |
+| `jun-skills/making-slides/` without `skills/` | `skills/making-slides/` (stale paths fixed, step 2.3) |
+| `jun-skills/making-slides/skills/<sub>/` (4) | `skills/<sub>/` |
+| `jun-skills/THIRD_PARTY/pstack-LICENSE` | `skills/{unslop,tdd,correct,technical-writing}/LICENSE` |
+| `jun-skills/THIRD_PARTY/mattpocock-LICENSE` | `skills/spec-interview/LICENSE` (its `SKILL.md:161` updated) |
+| `jun-skills/README.md` | making-slides part → `skills/making-slides/README.md`; import parts → each imported skill's `README.md`; "Working rules" (A's `update.sh`) dropped |
 | `skills.list`, `harness-local.list`, `.relay-kept.sha256`, `.relay-scripts.sha256` | removed in PR 3 |
 | `setup.sh`, `link.sh` → `scripts/install.sh`; `sync-from-vault.sh` → `scripts/receive.sh` | old ones removed in PR 3 |
 | `tools/distctl.py`, `tools/srcfiles.py` | kept; distctl gains functions, its constants stay (choice 15) |
@@ -112,7 +112,7 @@ reports/     unchanged (a later pull request)
    cycles are allowed (making-slides and its sub-skills).
 2. **Installed parts.** In `harness/<f>/`: `agents/`, `hooks/`, `rules/`, `files/`,
    `settings.json`, `AGENTS.md`. Not installed: `docs/`, `tests/`, `README.md`,
-   `feature.toml`. Any other top-level name stops install (`scripts.md:24`). `skill/<s>/`:
+   `feature.toml`. Any other top-level name stops install (`scripts.md:24`). `skills/<s>/`:
    the whole folder, one link.
 3. **Split of `settings.json`.** `harness/jflow/settings.json`: the third `hooks.PreToolUse`
    item (`jflow_guard.py`, `jun-harness/claude/settings.json:213-222`) and the whole
@@ -137,7 +137,7 @@ reports/     unchanged (a later pull request)
    Step 1.0 tests this before anything relies on it. Section 8 lists it as a departure (a
    third entry beside the two generated files).
 7. **`features.list`.** `~/.config/jero-to-n/features.list` (`--list FILE` overrides). One
-   feature per line, `harness/<name>` or `skill/<name>`; `#` comments; blank lines ignored. A
+   feature per line, `harness/<name>` or `skills/<name>`; `#` comments; blank lines ignored. A
    duplicate, unknown name or odd character stops. No list: `install: no feature list at
    <path>` / `next: cp scripts/features.list.example <path>`, exit 1, nothing changed.
 8. **What `dist/` holds.**
@@ -148,7 +148,7 @@ reports/     unchanged (a later pull request)
    dist/.claude/settings.json, AGENTS.md         generated files
    dist/.claude/CLAUDE.md -> AGENTS.md           generated link
    dist/.claude/{agents,hooks,rules}/<entry> -> <rel>/harness/<f>/{agents,hooks,rules}/<entry>
-   dist/.claude/skills/<name>                -> <rel>/skill/<name>
+   dist/.claude/skills/<name>                -> <rel>/skills/<name>
    dist/.claude/<top entry of files/>        -> <rel>/harness/<f>/files/<entry>
    ```
    `<rel>` is computed with `os.path.relpath` between the real paths (`realpath`) of the link's
@@ -195,12 +195,12 @@ reports/     unchanged (a later pull request)
     Tests: `test_skill_meta.py:9` globs `skills/*/SKILL.md` → the four sibling folders
     `ROOT.parent / <name>`; `test_portable.py` scans `BUNDLE.rglob` → also scans those four
     folders, so they keep their forbidden-word and path checks. Each sub-skill requires
-    `skill/making-slides`; making-slides requires the four.
+    `skills/making-slides`; making-slides requires the four.
 14. **jreview paths.** `SKILL.md` section 0 (`jun-harness/jreview/SKILL.md:13-17`) adds
     `<jr>` = `${CLAUDE_CONFIG_DIR:-~/.claude}/jreview`. Paths starting with `roles/`,
     `references/`, `templates/`, `settings.yaml` become `<jr>/...` (lines 16, 25, 36, 48, 63,
     67, 79, 80, 93, 105, 108, 126, 133, 136, 152, 155, 204); `bin/` stays under `<skill>`
-    (line 200; `test_check_findings.py:10-11` uses `../bin`, still right). `skill/jreview`
+    (line 200; `test_check_findings.py:10-11` uses `../bin`, still right). `skills/jreview`
     requires `harness/jreview`. Role files stay out of `agents/` (spec).
 15. **`tools/` reuse.** `srcfiles.py` as is. `distctl.py`: its constants (`HEADER_PREFIX`,
     `HEADER`, `distctl.py:32-33`) and `is_generated` stay as they are, because `merge.py`
@@ -219,7 +219,7 @@ reports/     unchanged (a later pull request)
     `~/.config/jero-to-n/replaced/<yyyymmdd-HHMMSS>/` (outside `dist/`), its diff is shown
     in the dry run, and the run says `install: <file> was changed by a tool; copy kept at
     <path>; move wanted values into a fragment`. Other files are links into the work tree, so a
-    tool that writes through them changes `harness/` or `skill/` and `git status` shows it.
+    tool that writes through them changes `harness/` or `skills/` and `git status` shows it.
     Any other difference in `dist/` stops install.
 17. **jverify.** `harness/jverify/` gets `feature.toml`, `README.md`, `docs/` (incl.
     `research.md`: summary of and pointer to `research/jverify/`). Its in-progress tool
@@ -276,7 +276,7 @@ reports/     unchanged (a later pull request)
 22. **Test command line.** `scripts/test.sh [--os mac|ubuntu] [--only scripts|features|<kind>/<name>]`.
     Runs, in order: `shellcheck -x -S style scripts/*.sh tests/*.sh` (missing: printed as
     skipped); `python3 -m py_compile` on `tools/*.py` and `pyflakes` when installed; a secret
-    scan over `harness/ skill/ upstream/`; `python3 -m unittest tests/test_tools.py`;
+    scan over `harness/ skills/ upstream/`; `python3 -m unittest tests/test_tools.py`;
     `tests/test_install.sh`, `test_receive.sh`, `test_offer.sh` (named, not a glob: the old
     `test_build_link.sh` and `test_setup.sh` are not run; in PR 1-2 also
     `tests/test_migration.sh`); then each feature's `tests/run.sh` (0 pass, 77 skipped with a
@@ -290,7 +290,7 @@ reports/     unchanged (a later pull request)
     # jero-to-n outbox v1
     feature harness/jflow base <tree hash|none>
     <sha256>  harness/jflow/hooks/jflow_guard.py
-    delete skill/old-skill base <tree hash>
+    delete skills/old-skill base <tree hash>
     # digest sha256:<hash of every line above>
     ```
     A missing or wrong digest line means a half-synced list (L9). File lines belong to the
@@ -342,8 +342,8 @@ reports/     unchanged (a later pull request)
     `os.path.isfile(H.JFLOW_BIN)`, `os.path.isfile(H.MD_FORMAT)` and that `H.lib()` returns;
     then, with a test `JFLOW_CONFIG` and a session marker made the way `jflow_session.py`
     makes one (read before writing the test), `jflow_guard.py` blocks one write outside its
-    limits with exit 2. `skill/making-slides/tests/run.sh`: pytest with `cfg.py python`, 77
-    when unset. `skill/jreview/tests/run.sh`: pytest on `test_check_findings.py`, 77 without
+    limits with exit 2. `skills/making-slides/tests/run.sh`: pytest with `cfg.py python`, 77
+    when unset. `skills/jreview/tests/run.sh`: pytest on `test_check_findings.py`, 77 without
     pytest.
 
 ## 3. Common rules for the steps
@@ -382,7 +382,7 @@ report; the link design goes back to the user. The `Q` result is written into
 `harness/restructure/docs/probe.md` (informative only). The same probe is run on Ubuntu with
 the step 1.12 run.
 
-1.1 **Layout and ignore rules.** Add `harness/`, `skill/`, `upstream/README.md` (layout,
+1.1 **Layout and ignore rules.** Add `harness/`, `skills/`, `upstream/README.md` (layout,
 base meaning, note format), `upstream/BASES` (header only), `scripts/`; `.gitignore` gets
 `/research/` and `/dist.next/`. Move this folder to `harness/restructure/docs/` with a
 `feature.toml`. Save `python3 tools/merge.py --out "$T/before"` first.
@@ -394,8 +394,8 @@ of choice 3 and compares with `harness/core/settings.json` by `==` prints `True`
 `False` after a one-value edit of the copy, tried once).
 
 1.3 **Copy skills.** All ten, flattened, text unchanged; licenses, READMEs, `feature.toml`.
-Check: `for d in skill/*/; do n=$(basename "$d"); grep -q "^name: $n$" "$d/SKILL.md" || echo "$n"; done`
-→ no output; `diff -r jun-skills/making-slides/scripts skill/making-slides/scripts` → no output.
+Check: `for d in skills/*/; do n=$(basename "$d"); grep -q "^name: $n$" "$d/SKILL.md" || echo "$n"; done`
+→ no output; `diff -r jun-skills/making-slides/scripts skills/making-slides/scripts` → no output.
 
 1.4 **Unit tests first.** `tests/lib.sh` (section 3), `tools/snapshot.py`,
 `tests/test_tools.py` (unittest): feature.toml parser (good; extra key; comment; multi-line
@@ -449,11 +449,11 @@ Check: fails before 1.9.
 1.9 **`scripts/receive.sh` and `tools/syncer.py`** per choices 20, 23, 24, 26.
 Check: `bash tests/test_receive.sh` → exit 0.
 
-1.10 **Offer tests first, then `scripts/offer.sh`.** Cases: `offer.sh skill/tdd` makes the
+1.10 **Offer tests first, then `scripts/offer.sh`.** Cases: `offer.sh skills/tdd` makes the
 copy and note with `base:` from `BASES` or `none`; a secret in the feature → exit 1, nothing
 written; an untracked file → exit 1 naming it; a second offer keeps the note body;
 `--check` passes with a note, fails with `TODO`, fails after the source changes; `--clear
-skill/tdd` removes those two paths, sets its `BASES` line to the offered tree, other entries
+skills/tdd` removes those two paths, sets its `BASES` line to the offered tree, other entries
 unchanged (snapshot of the rest); `--clear` of a name not offered → exit 1; `--dry-run`
 changes nothing.
 Check: `bash tests/test_offer.sh` → exit 0.
@@ -493,25 +493,25 @@ a missing file now stops it. Update `harness/jreview/README.md` (install via
 `features.list`, both folders). History docs stay as written; a note at the top of
 `harness/jreview/docs/plan.md` points to the new paths. List both changed files in
 `test_migration.sh`.
-Check: `sed 's#<jr>/[A-Za-z0-9_./-]*##g' skill/jreview/SKILL.md | grep -nE '(roles|references|templates)/|settings\.yaml'`
-→ no output; `sed 's#<skill>/bin/[A-Za-z0-9_./-]*##g' skill/jreview/SKILL.md | grep -n '<skill>/'`
-→ no output; temp install of `harness/core harness/jreview skill/jreview` →
+Check: `sed 's#<jr>/[A-Za-z0-9_./-]*##g' skills/jreview/SKILL.md | grep -nE '(roles|references|templates)/|settings\.yaml'`
+→ no output; `sed 's#<skill>/bin/[A-Za-z0-9_./-]*##g' skills/jreview/SKILL.md | grep -n '<skill>/'`
+→ no output; temp install of `harness/core harness/jreview skills/jreview` →
 `test -f $H/.claude/jreview/roles/find.md && test -f $H/.claude/skills/jreview/bin/check_findings.py`;
-`HOME=$H CLAUDE_CONFIG_DIR= bash skill/jreview/tests/make_scratch.sh "$T/s"` writes the
+`HOME=$H CLAUDE_CONFIG_DIR= bash skills/jreview/tests/make_scratch.sh "$T/s"` writes the
 settings copies (no "not written" note).
 
-2.3 **Sub-skill and stale paths** (choice 13), in `skill/` only; test changes in
+2.3 **Sub-skill and stale paths** (choice 13), in `skills/` only; test changes in
 `test_skill_meta.py`, `test_portable.py`.
-Check: `grep -rnE 'this dir>/\.\./\.\.|skills/building-decks|`scripts/make_sample|THIRD_PARTY' skill/`
-→ no output; `~/venvs/slides/bin/python -m pytest -q skill/making-slides/tests` → pass, and
-`test_portable` lists files under `skill/drawing-diagrams/` (run with `-v`, grep the id); in
+Check: `grep -rnE 'this dir>/\.\./\.\.|skills/building-decks|`scripts/make_sample|THIRD_PARTY' skills/`
+→ no output; `~/venvs/slides/bin/python -m pytest -q skills/making-slides/tests` → pass, and
+`test_portable` lists files under `skills/drawing-diagrams/` (run with `-v`, grep the id); in
 a temp install of the five skills, `B=$H/.claude/skills/making-slides; test -x
 "$B/scripts/render_deck.sh" && ~/venvs/slides/bin/python "$B/scripts/cfg.py" --check python`
 → exit 0.
 
 2.4 **Offer to A.** `scripts/offer.sh harness/jflow --note N0` (library lookup),
-`skill/making-slides --note N1` (cross-system scripts, stale paths), `skill/building-decks`,
-`skill/drawing-diagrams`, `skill/reviewing-slides` (path change), `skill/spec-interview`
+`skills/making-slides --note N1` (cross-system scripts, stale paths), `skills/building-decks`,
+`skills/drawing-diagrams`, `skills/reviewing-slides` (path change), `skills/spec-interview`
 (license path), each with its note.
 Check: `scripts/offer.sh --check` → exit 0; `ls upstream/harness upstream/skill` lists six
 folders and six notes.
@@ -523,7 +523,7 @@ Check: `git status --porcelain research` → empty; `ls research/jverify` → `j
 reports research_notes spec-review`; `grep -c 'research/jverify' harness/jverify/docs/research.md` ≥ 1.
 
 2.6 **Example list, migration test, review.** `scripts/features.list.example`: everything
-installed today plus `harness/jreview`, `skill/jreview`, core first, with the order note of
+installed today plus `harness/jreview`, `skills/jreview`, core first, with the order note of
 choice 4. Then `scripts/test.sh` here and on Ubuntu (as 1.12), then a fresh-session review
 of the PR 2 diff.
 Check: both runs exit 0; review verdict pass or findings fixed.
@@ -612,7 +612,7 @@ Check: rehearsed in 3.5 from three points.
 - hooks: `bash harness/core/tests/run.sh` against `~/.claude/hooks` → exit 0;
   `bash harness/jflow/tests/run.sh` with `HOOKS=~/.claude/hooks` (library found, guard blocks
   with a test config) → exit 0.
-- jreview: `bash skill/jreview/tests/make_scratch.sh "$T/scratch"`, then in it
+- jreview: `bash skills/jreview/tests/make_scratch.sh "$T/scratch"`, then in it
   `/jreview --settings $T/scratch/settings.yaml` (the copy names its own engines file; the
   default `~/jflow/setup/engines.yaml` does not exist here, `settings.yaml:6`) → a run
   folder whose `findings.json` passes `python3 ~/.claude/skills/jreview/bin/check_findings.py`.

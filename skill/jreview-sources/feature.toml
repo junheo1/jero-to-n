@@ -1,2 +1,0 @@
-description = "Adds findings of the built-in reviewers and the Codex CLI to a jreview run"
-requires = ["skill/jreview"]

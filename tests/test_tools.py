@@ -30,8 +30,8 @@ class FeatureTomlTest(unittest.TestCase):
     GOOD = [
         'description = "One line"\nrequires = []\n',
         'description = "Core, with a comma"\nrequires = ["harness/core"]\n',
-        'description = "x"\nrequires = ["harness/core", "skill/making-slides"]\n',
-        'requires = ["skill/a-b"]\ndescription = "order does not matter"\n',
+        'description = "x"\nrequires = ["harness/core", "skills/making-slides"]\n',
+        'requires = ["skills/a-b"]\ndescription = "order does not matter"\n',
     ]
     BAD = {
         "extra key": 'description = "x"\nrequires = []\nversion = "1"\n',
@@ -66,7 +66,8 @@ class FeatureTomlTest(unittest.TestCase):
     def test_real_feature_files_parse(self):
         names = features.all_features(ROOT)
         self.assertIn("harness/core", names)
-        self.assertIn("skill/tdd", names)
+        self.assertIn("skills/tdd", names)
+        self.assertNotIn("skills/jverify", names)       # it has its own install
         for n in names:
             with self.subTest(feature=n):
                 features.read_feature(ROOT, n)
@@ -74,18 +75,20 @@ class FeatureTomlTest(unittest.TestCase):
 
 class FeatureListTest(unittest.TestCase):
     def test_comments_blank_order(self):
-        text = "# my list\n\nharness/core\n  skill/tdd  \n# end\n"
-        self.assertEqual(features.parse_list(text), ["harness/core", "skill/tdd"])
+        text = "# my list\n\nharness/core\n  skills/tdd  \n# end\n"
+        self.assertEqual(features.parse_list(text), ["harness/core", "skills/tdd"])
 
     def test_stops(self):
         for why, text in {
             "duplicate": "harness/core\nharness/core\n",
             "odd character": "harness/core;\n",
-            "inner space": "harness/core skill/tdd\n",
-            "upper case": "skill/TDD\n",
+            "inner space": "harness/core skills/tdd\n",
+            "upper case": "skills/TDD\n",
             "no kind": "core\n",
             "trailing comment": "harness/core # base\n",
             "path": "harness/core/hooks\n",
+            "not a feature": "harness/core\nskills/jverify\n",
+            "old kind name": "skill/tdd\n",
         }.items():
             with self.subTest(why=why):
                 with self.assertRaises(features.FeatureError):
@@ -183,23 +186,23 @@ class OutboxTest(unittest.TestCase):
         return outbox.render(feats, deletes)
 
     def test_round_trip(self):
-        text = self.render([("harness/jflow", None, [(self.SHA, "hooks/g.py")])], [("skill/old", "b" * 64)])
+        text = self.render([("harness/jflow", None, [(self.SHA, "hooks/g.py")])], [("skills/old", "b" * 64)])
         self.assertTrue(text.startswith("# jero-to-n outbox v1\n"))
         self.assertIn("feature harness/jflow base none\n", text)
         self.assertIn(f"{self.SHA}  harness/jflow/hooks/g.py\n", text)
         entries = outbox.parse(text)
         self.assertEqual(entries[0], {"kind": "feature", "name": "harness/jflow", "base": None,
                                       "files": {"hooks/g.py": self.SHA}})
-        self.assertEqual(entries[1], {"kind": "delete", "name": "skill/old", "base": "b" * 64, "files": {}})
+        self.assertEqual(entries[1], {"kind": "delete", "name": "skills/old", "base": "b" * 64, "files": {}})
 
     def test_digest(self):
-        text = self.render([("skill/tdd", None, [(self.SHA, "SKILL.md")])])
+        text = self.render([("skills/tdd", None, [(self.SHA, "SKILL.md")])])
         with self.assertRaises(outbox.OutboxError):
             outbox.parse(text.replace("SKILL.md", "SKILL.mx"))
         with self.assertRaises(outbox.OutboxError):
             outbox.parse("\n".join(text.splitlines()[:-1]) + "\n")
 
-    def bad(self, path, name="skill/tdd"):
+    def bad(self, path, name="skills/tdd"):
         lines = ["# jero-to-n outbox v1", f"feature {name} base none", f"{self.SHA}  {path}"]
         text = "\n".join(lines) + "\n" + outbox.digest_line(lines) + "\n"
         with self.assertRaises(outbox.OutboxError) as cm:
@@ -207,16 +210,16 @@ class OutboxTest(unittest.TestCase):
         return str(cm.exception)
 
     def test_path_stops(self):
-        self.bad("skill/tdd/../x")
+        self.bad("skills/tdd/../x")
         self.bad("/etc/passwd")
-        self.bad("skill/other/SKILL.md")
-        self.bad("skill/tdd/café.md")
-        self.bad("skill/tdd/a//b")
-        self.bad("skill/tdd/SKILL.md", name="skill/Tdd")
+        self.bad("skills/other/SKILL.md")
+        self.bad("skills/tdd/café.md")
+        self.bad("skills/tdd/a//b")
+        self.bad("skills/tdd/SKILL.md", name="skills/Tdd")
 
     def test_case_clash(self):
-        lines = ["# jero-to-n outbox v1", "feature skill/tdd base none",
-                 f"{self.SHA}  skill/tdd/A.md", f"{self.SHA}  skill/tdd/a.md"]
+        lines = ["# jero-to-n outbox v1", "feature skills/tdd base none",
+                 f"{self.SHA}  skills/tdd/A.md", f"{self.SHA}  skills/tdd/a.md"]
         text = "\n".join(lines) + "\n" + outbox.digest_line(lines) + "\n"
         with self.assertRaises(outbox.OutboxError):
             outbox.parse(text)

@@ -12,7 +12,7 @@ repository (A). Design: `harness/restructure/docs/spec.md`.
 harness/<feature>/    one harness feature: agents/, hooks/, rules/, files/, a settings.json
                       fragment, an AGENTS.md fragment (installed); docs/, tests/, README.md
                       (not installed). harness/core holds the global settings.
-skill/<name>/         one skill, linked as a whole. Skills are flat: the making-slides
+skills/<name>/         one skill, linked as a whole. Skills are flat: the making-slides
                       sub-skills and the five jreview skills are siblings.
 upstream/             B's outbox towards A (upstream/README.md gives the form)
 scripts/              install.sh, receive.sh, offer.sh, test.sh, features.list.example
@@ -24,11 +24,12 @@ research/             full research material per feature, not committed
 ```
 
 Every feature folder has a two-line `feature.toml`: `description` and `requires` (other
-features it needs, as `harness/<name>` or `skill/<name>`).
+features it needs, as `harness/<name>` or `skills/<name>`).
 
-jverify still lives in `jun-harness/jverify/` for now and is not part of this layout: it has
-its own install (it puts `~/.claude/skills/jverify-*` in place), and `scripts/install.sh`
-leaves those entries alone.
+`skills/jverify/` is not a feature: it holds the nine `jverify-*` skills with their shared
+tests, and its own install (`skills/jverify/install.sh` puts `~/.claude/skills/jverify-*` in
+place). `scripts/install.sh`, `receive.sh` and `offer.sh` leave it and those entries alone,
+and a `features.list` cannot name it.
 
 ## Install on a machine
 
@@ -125,7 +126,7 @@ brew upgrade fontconfig          # 2.18.0 answers every fc-match with the same f
 uv venv ~/venvs/slides --python 3.12
 uv pip install --python ~/venvs/slides/bin/python python-pptx cairosvg lxml Pillow PyYAML fonttools pytest
 npm install --prefix ~/.local/share/making-slides @mermaid-js/mermaid-cli @marp-team/marp-cli
-S=skill/making-slides
+S=skills/making-slides
 ~/venvs/slides/bin/python $S/scripts/cfg.py --save python=~/venvs/slides/bin/python \
   slides_root=~/slides 'official_pptx_glob=~/.claude/skills/synced/*/pptx' \
   tools.soffice=/Applications/LibreOffice.app/Contents/MacOS/soffice \
@@ -152,13 +153,13 @@ python3 $S/scripts/cfg.py --check python slides_root tools.soffice tools.drawio 
 ```
 scripts/test.sh                  # everything
 scripts/test.sh --only scripts   # shellcheck, compile, secret scan, tools and script tests
-scripts/test.sh --only skill/making-slides
+scripts/test.sh --only skills/making-slides
 ```
 
 `scripts/test.sh` runs shellcheck, a compile check of `tools/*.py` (and pyflakes when
-installed), the secret scan of `harness/ skill/ upstream/`, `tests/test_tools.py`,
+installed), the secret scan of `harness/ skills/ upstream/`, `tests/test_tools.py`,
 `tests/test_install.sh`, `tests/test_receive.sh`, `tests/test_offer.sh`, and every
-`harness/*/tests/run.sh` and `skill/*/tests/run.sh`. The script tests use temp homes and
+`harness/*/tests/run.sh` and `skills/*/tests/run.sh`. The script tests use temp homes and
 temp copies of the repository; none touches the real config folder or the vault.
 
 ## Moving from an old install
@@ -185,5 +186,5 @@ Undo at any point: put `$B/dist-old` back as `dist` (moving a new `dist` to `$B/
 remove the links install added and move the backed-up hand links back; the old links point
 at the same `<repo>/dist/.claude/...` paths, so they work again; `bash link.sh --check`
 (old script) exits 0. Old parts that go away with the move: `setup.sh`, `link.sh`,
-`sync-from-vault.sh`, `jun-harness/` (but `jun-harness/jverify`), `jun-skills/`,
+`sync-from-vault.sh`, `jun-harness/` (jverify is now `skills/jverify`), `jun-skills/`,
 `mac-harness/`, `skills.list`, `harness-local.list`.

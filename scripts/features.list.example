@@ -1,6 +1,6 @@
 # Features installed on this machine by scripts/install.sh.
 # Copy to ~/.config/jero-to-n/features.list (or pass --list FILE) and remove what this machine
-# does not need. One feature per line: harness/<name> or skill/<name>. Lines starting with #
+# does not need. One feature per line: harness/<name> or skills/<name>. Lines starting with #
 # are comments.
 #
 # Order: the list order decides the order of the merged settings.json arrays (hooks run in
@@ -12,18 +12,18 @@
 harness/core
 harness/jflow
 harness/jreview
-skill/making-slides
-skill/outlining-talks
-skill/drawing-diagrams
-skill/building-decks
-skill/reviewing-slides
-skill/unslop
-skill/tdd
-skill/correct
-skill/technical-writing
-skill/spec-interview
-skill/jreview
-skill/jreview-find
-skill/jreview-intent
-skill/jreview-sources
-skill/jreview-verify
+skills/making-slides
+skills/outlining-talks
+skills/drawing-diagrams
+skills/building-decks
+skills/reviewing-slides
+skills/unslop
+skills/tdd
+skills/correct
+skills/technical-writing
+skills/spec-interview
+skills/jreview
+skills/jreview-find
+skills/jreview-intent
+skills/jreview-sources
+skills/jreview-verify

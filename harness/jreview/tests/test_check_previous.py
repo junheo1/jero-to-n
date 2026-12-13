@@ -1,4 +1,4 @@
-"""Unit tests of skill/jreview-verify/bin/check_previous.py, run as a program the way the
+"""Unit tests of skills/jreview-verify/bin/check_previous.py, run as a program the way the
 skill runs it."""
 import json
 import os
@@ -10,7 +10,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
 SCRIPT = os.path.join(
-    ROOT, "skill", "jreview-verify", "bin", "check_previous.py"
+    ROOT, "skills", "jreview-verify", "bin", "check_previous.py"
 )
 FINDING = {"id": "F1", "path": "pkg/a.py", "line": 3, "severity": "high",
            "claim": "Something is wrong.", "repro": None}

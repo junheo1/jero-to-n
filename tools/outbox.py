@@ -4,7 +4,7 @@
     # jero-to-n outbox v1
     feature harness/jflow base <tree hash|none>
     <sha256>  harness/jflow/hooks/jflow_guard.py
-    delete skill/old-skill base <tree hash>
+    delete skills/old-skill base <tree hash>
     # digest sha256:<sha256 of every line above, each ending in a newline>
 
 File lines belong to the feature line above them. A missing or wrong digest line means a

@@ -1,0 +1,2 @@
+description = "Checks a .pptx by lint, validator, rendering and a visual review"
+requires = ["skills/making-slides"]

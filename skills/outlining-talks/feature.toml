@@ -1,0 +1,2 @@
+description = "Turns a rough flow or sources into an agreed outline and deck.yaml entries"
+requires = ["skills/making-slides"]

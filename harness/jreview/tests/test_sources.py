@@ -1,4 +1,4 @@
-"""Unit tests of skill/jreview-sources/bin/sources.py, run as a program the way the skill
+"""Unit tests of skills/jreview-sources/bin/sources.py, run as a program the way the skill
 runs it. The reply texts follow what the built-in reviewers returned in the 5a-1 probe."""
 import json
 import os
@@ -9,7 +9,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
-SCRIPT = os.path.join(ROOT, "skill", "jreview-sources", "bin", "sources.py")
+SCRIPT = os.path.join(ROOT, "skills", "jreview-sources", "bin", "sources.py")
 FAKE_CODEX = os.path.join(HERE, "fake-codex")
 
 CODE_REVIEW = """Followed REVIEW.md from the default branch at ceafeb5a2085.

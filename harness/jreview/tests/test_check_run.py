@@ -1,4 +1,4 @@
-"""Unit tests of skill/jreview-verify/bin/check_run.py, run as a program the way the skill
+"""Unit tests of skills/jreview-verify/bin/check_run.py, run as a program the way the skill
 runs it."""
 import json
 import os
@@ -9,7 +9,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
-SCRIPT = os.path.join(ROOT, "skill", "jreview-verify", "bin", "check_run.py")
+SCRIPT = os.path.join(ROOT, "skills", "jreview-verify", "bin", "check_run.py")
 META = "base: main\nmerge base: aaa\nhead: bbb\n"
 ROW = {"candidate": "C1", "source": "find", "path": "a.py", "line": 3, "claim": "x",
        "outcome": None}

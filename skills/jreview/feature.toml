@@ -1,0 +1,2 @@
+description = "Reviews a branch in one call: find, grade, intent, sources, verify, report"
+requires = ["skills/jreview-find", "skills/jreview-intent", "skills/jreview-sources", "skills/jreview-verify"]

@@ -1,4 +1,4 @@
-"""Unit tests of skill/jreview-verify/bin/check_findings.py, run as a program the way the
+"""Unit tests of skills/jreview-verify/bin/check_findings.py, run as a program the way the
 skill runs it."""
 import copy
 import json
@@ -11,7 +11,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))  # the repository
 CHECKER = os.path.join(
-    ROOT, "skill", "jreview-verify", "bin", "check_findings.py"
+    ROOT, "skills", "jreview-verify", "bin", "check_findings.py"
 )
 FIXTURE = os.path.join(HERE, "fixtures", "findings-7.8.json")
 

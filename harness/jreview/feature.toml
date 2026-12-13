@@ -1,2 +1,2 @@
-description = "Documents and tests of the jreview skills (skill/jreview*); installs nothing"
+description = "Documents and tests of the jreview skills (skills/jreview*); installs nothing"
 requires = []

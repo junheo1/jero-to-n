@@ -1,7 +1,7 @@
 # jreview split into small skills: implementation plan
 
 > **Paths moved** (restructure pull request 2, after this plan was carried out): the skills
-> `jun-harness/jreview/skills/<name>/` are now `skill/<name>/` of the repository; this file,
+> `jun-harness/jreview/skills/<name>/` are now `skills/<name>/` of the repository; this file,
 > the other documents and `v1/` are in `harness/jreview/docs/`; `tests/` is
 > `harness/jreview/tests/`; `install.sh` and `tests/test_install.sh` are gone (installation is
 > `scripts/install.sh` with a features list, see `harness/jreview/README.md`). The text below
@@ -246,7 +246,7 @@ A pull request runs `unit` and its own skill's behaviour runs, not the earlier o
 - The repository restructure (feature folders, `install.sh` for all features, sync with A and
   C). It is paused; its branch, documents and the start of its implementation review are kept
   in `~/Documents/backup/restructure-20261206-1632/` and on the local branch `restructure-1`.
-  When it resumes, these skills move to `skill/jreview-*/` as they are.
+  When it resumes, these skills move to `skills/jreview-*/` as they are.
 - Codex as the reviewer engine, the evaluation set, PR comments, CI.
 
 ## Open points

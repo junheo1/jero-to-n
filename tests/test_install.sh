@@ -49,7 +49,7 @@ run "${I[@]}" --bogus
 if [ "$RC" -eq 2 ]; then ok "$n"; else no "$n"; fi
 
 # --- subset ------------------------------------------------------------------------------
-list harness/core skill/tdd
+list harness/core skills/tdd
 n="dry run (the default; links of ~/.claude) changes nothing and shows the plan"
 before="$(state)"
 run "${I[@]}" --list "$L" --dist "$D"
@@ -82,10 +82,10 @@ if ! grep -q 'fake_hook\|jflow_' "$D/.claude/settings.json" && grep -q secret_gu
 else no "$n"; fi
 
 n="dist/LINKS records the links; dist/FEATURES the list; links into dist are relative"
-if [ "$(grep -c "	$C/" "$D/LINKS")" -eq 9 ] && grep -q "^skill/tdd	$C/skills/tdd	" "$D/LINKS" \
+if [ "$(grep -c "	$C/" "$D/LINKS")" -eq 9 ] && grep -q "^skills/tdd	$C/skills/tdd	" "$D/LINKS" \
   && grep -q "^-	$C/hooks	" "$D/LINKS" && head -1 "$D/FEATURES" | grep -q '^# made by scripts/install.sh v1' \
-  && [ "$(sed -n 2,3p "$D/FEATURES" | tr '\n' ' ')" = "harness/core skill/tdd " ] \
-  && [ "$(readlink "$D/.claude/skills/tdd")" = ../../../skill/tdd ]; then ok "$n"; else no "$n"; fi
+  && [ "$(sed -n 2,3p "$D/FEATURES" | tr '\n' ' ')" = "harness/core skills/tdd " ] \
+  && [ "$(readlink "$D/.claude/skills/tdd")" = ../../../skills/tdd ]; then ok "$n"; else no "$n"; fi
 
 n="config links point at the real path of dist (as link.sh made them)"
 real="$(cd "$D" && env pwd -P)"
@@ -119,7 +119,7 @@ if [ "$RC" -eq 0 ] && has "install: nothing to do" && ! has "link adopt" && same
 rm "$TMP/home-link"
 
 # --- remove a feature, --prune -----------------------------------------------------------
-list harness/core harness/fake-flow skill/tdd
+list harness/core harness/fake-flow skills/tdd
 run "${I[@]}" --apply --link "$C" --list "$L" --dist "$D"
 n="core + fake-flow: agents, hooks of both, files entry and merged hooks are installed"
 if [ "$RC" -eq 0 ] && [ -L "$C/agents/fake-a.md" ] && [ -L "$C/fakeflow" ] && [ -f "$C/hooks/fake_hook.py" ] \
@@ -129,7 +129,7 @@ if [ "$RC" -eq 0 ] && [ -L "$C/agents/fake-a.md" ] && [ -L "$C/fakeflow" ] && [ 
 ln -s /nonexistent/elsewhere "$C/my-link"
 echo "mine" > "$C/history.jsonl"
 ln -s "$(cd "$D" && env pwd -P)/.claude/rules" "$C/my-alias"  # hand-made, into dist, not recorded
-list harness/core skill/tdd
+list harness/core skills/tdd
 n="feature removed: --apply --link without --prune keeps its links and reports them"
 run "${I[@]}" --apply --link "$C" --list "$L" --dist "$D"
 if [ "$RC" -eq 0 ] && has "link stale: $C/fakeflow" && [ -L "$C/fakeflow" ] && [ -L "$C/agents/fake-a.md" ]; then ok "$n"; else no "$n"; fi
@@ -157,10 +157,10 @@ stop_case() {  # $1 = name, $2 = text the output must hold; the list is in $L
   run "${I[@]}" --apply --link "$C" --list "$L" --dist "$D"
   if [ "$RC" -eq 1 ] && has "stop: " && has "$2" && same_state "$before"; then ok "$1"; else no "$1"; fi
 }
-list harness/core skill/nope
-stop_case "stop: a name in the list that is no feature" "skill/nope: no such feature folder"
-list skill/technical-writing
-stop_case "stop: a missing requires" "skill/technical-writing requires skill/unslop"
+list harness/core skills/nope
+stop_case "stop: a name in the list that is no feature" "skills/nope: no such feature folder"
+list skills/technical-writing
+stop_case "stop: a missing requires" "skills/technical-writing requires skills/unslop"
 mkdir -p harness/other/hooks
 printf 'description = "x"\nrequires = []\n' > harness/other/feature.toml
 echo "x" > harness/other/hooks/secret_guard.py
@@ -183,7 +183,7 @@ rm -r harness/other/scripts
 printf 'description = "x"\nrequires = []\nextra = 1\n' > harness/other/feature.toml
 stop_case "stop: a feature.toml that is not the strict form" "harness/other/feature.toml"
 rm -r harness/other
-list harness/core skill/tdd
+list harness/core skills/tdd
 rm "$C/statusline.conf"; echo "my own" > "$C/statusline.conf"
 stop_case "stop: a foreign entry in the way; next names the mv" "next: mkdir -p"
 if has "in the way: $C/statusline.conf"; then ok "the in-the-way stop names the path"; else no "the in-the-way stop names the path"; fi
@@ -233,7 +233,7 @@ if [ "$d1" -eq 0 ] && [[ "$o1" == *'-  "model": "changed-by-tool"'* ]] && [ "$RC
 $OUT"; no "$n"; fi
 
 n="--apply carries dist/LINKS into the new build"
-if grep -q "^skill/tdd	$C/skills/tdd	" "$D/LINKS"; then ok "$n"; else no "$n"; fi
+if grep -q "^skills/tdd	$C/skills/tdd	" "$D/LINKS"; then ok "$n"; else no "$n"; fi
 
 n="any other change in dist/ stops --apply"
 echo extra > "$D/.claude/extra.txt"

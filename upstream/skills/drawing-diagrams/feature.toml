@@ -1,0 +1,2 @@
+description = "Draws slide diagrams as draw.io, Mermaid or SVG at slot size"
+requires = ["skills/making-slides"]

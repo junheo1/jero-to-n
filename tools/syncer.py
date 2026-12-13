@@ -111,7 +111,7 @@ def changes_sections(relay):
         return out
     cur = None
     for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = re.match(r"^## ((?:harness|skill)/\S+)\s*$", line)
+        m = re.match(r"^## ((?:harness|skills)/\S+)\s*$", line)
         if m:
             cur = m.group(1)
             out[cur] = [line]
@@ -456,7 +456,7 @@ def offer(a):
         return 2
     folder = repo / name
     if folder.is_symlink() or not folder.is_dir():
-        stops.add(f"{name}: no such feature folder", "name a folder under harness/ or skill/")
+        stops.add(f"{name}: no such feature folder", "name a folder under harness/ or skills/")
         return stops.report("offer")
     untracked = [x for x in git(repo, "ls-files", "--others", "--exclude-standard", "--", name).stdout.splitlines() if x]
     for u in untracked:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Feature folders: names, feature.toml, features.list, installed parts.
 
-A feature is harness/<name>/ or skill/<name>/. Its feature.toml has exactly two lines, in
+A feature is harness/<name>/ or skills/<name>/. Its feature.toml has exactly two lines, in
 either order:
     description = "<one line>"
-    requires = ["harness/<name>", "skill/<name>", ...]      (may be [], one line)
+    requires = ["harness/<name>", "skills/<name>", ...]      (may be [], one line)
 The parser here is strict and the same on every Python (no tomllib on 3.9): comments, other
 keys, other quoting, escapes or multi-line arrays are errors.
 
@@ -17,8 +17,12 @@ from pathlib import Path
 
 import srcfiles
 
-NAME_RE = re.compile(r"^(harness|skill)/[a-z0-9]+(-[a-z0-9]+)*$")
-KINDS = ("harness", "skill")
+NAME_RE = re.compile(r"^(harness|skills)/[a-z0-9]+(-[a-z0-9]+)*$")
+KINDS = ("harness", "skills")
+# Folders under a kind folder that are not features. skills/jverify is a set of skills with
+# its own tests and its own install (skills/jverify/install.sh); nothing here installs,
+# receives or offers it.
+NOT_FEATURES = {"skills/jverify": "it has its own install: skills/jverify/install.sh"}
 _DESC_RE = re.compile(r'^description = "([^"\\\x00-\x1f\x7f]*)"$')
 _REQ_RE = re.compile(r'^requires = \[((?:"[^"\\\x00-\x1f]*"(?:, "[^"\\\x00-\x1f]*")*)?)\]$')
 
@@ -39,7 +43,9 @@ class FeatureError(Exception):
 
 def check_name(name, where="name"):
     if not isinstance(name, str) or not NAME_RE.match(name):
-        raise FeatureError(f"{where}: {name!r} is not a feature name (harness/<name> or skill/<name>)")
+        raise FeatureError(f"{where}: {name!r} is not a feature name (harness/<name> or skills/<name>)")
+    if name in NOT_FEATURES:
+        raise FeatureError(f"{where}: {name} is not a feature ({NOT_FEATURES[name]})")
     return name
 
 
@@ -99,7 +105,8 @@ def all_features(repo):
         d = Path(repo) / kind
         if d.is_dir():
             out += [f"{kind}/{p.name}" for p in sorted(d.iterdir())
-                    if p.is_dir() and not p.is_symlink() and NAME_RE.match(f"{kind}/{p.name}")]
+                    if p.is_dir() and not p.is_symlink() and NAME_RE.match(f"{kind}/{p.name}")
+                    and f"{kind}/{p.name}" not in NOT_FEATURES]
     return out
 
 
@@ -113,7 +120,9 @@ def parse_list(text):
             continue
         if not NAME_RE.match(line):
             raise FeatureError(f"features.list line {i}: {line!r} is not a feature name "
-                               f"(harness/<name> or skill/<name>, lower case, one per line)")
+                               f"(harness/<name> or skills/<name>, lower case, one per line)")
+        if line in NOT_FEATURES:
+            raise FeatureError(f"features.list line {i}: {line} is not a feature ({NOT_FEATURES[line]})")
         if line in seen:
             raise FeatureError(f"features.list line {i}: {line} is listed twice")
         seen.add(line)

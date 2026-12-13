@@ -1,0 +1,2 @@
+description = "Assembles a .pptx from deck.yaml on a template profile or a reference deck"
+requires = ["skills/making-slides"]

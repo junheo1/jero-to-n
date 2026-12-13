@@ -18,7 +18,7 @@
 #          the checker), dropped.json, candidates.json and report.md. Logs under
 #          tests/runs/verify/<UTC time>/. Calls the model (costs money).
 #   jreview behaviour runs of the one command (jreview, jreview-find, jreview-verify and
-#          jun-harness/jverify's jverify-grade linked): `claude -p "/jreview main"` once on bug and
+#          skills/jverify's jverify-grade linked): `claude -p "/jreview main"` once on bug and
 #          once on clean. Same checks as verify (without the false claim), plus: the session
 #          called the Skill tool for jreview-find, jverify-grade, then jreview-verify with
 #          --run <the run folder> and --grade, the one find subagent read find.md whole, and
@@ -80,7 +80,7 @@ usage() { sed -n '2,75p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SRC="$(dirname "$HERE")"        # harness/jreview
 ROOT="$(dirname "$(dirname "$SRC")")"  # the repository
-SKILLS="$ROOT/skill"            # skill/jreview, skill/jreview-find, ...
+SKILLS="$ROOT/skills"            # skills/jreview, skills/jreview-find, ...
 [ $# -le 1 ] || usage
 WHAT="${1:-unit}"
 # Extra arguments for every claude -p call of a run (set by run_intent and run_settings).
@@ -306,11 +306,11 @@ print("PASS: role read whole from %s; rows and status line well formed" % role_r
 EOF
 }
 
-# The folder of a skill: jverify-* from jun-harness/jverify/skills of this repository (jreview
-# calls jverify-grade), the others from skill/.
+# The folder of a skill: jverify-* from skills/jverify/skills of this repository (jreview
+# calls jverify-grade), the others from skills/.
 skill_src() {
   case "$1" in
-    jverify-*) echo "$ROOT/jun-harness/jverify/skills/$1" ;;
+    jverify-*) echo "$ROOT/skills/jverify/skills/$1" ;;
     *) echo "$SKILLS/$1" ;;
   esac
 }

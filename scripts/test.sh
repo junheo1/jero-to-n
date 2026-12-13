@@ -4,11 +4,11 @@
 #   --os      the system name passed to the tests as JERO_OS (detected: Darwin is mac, any
 #             Linux is ubuntu); tests marked for the other system are skipped.
 #   --only    scripts: static checks, the secret scan, the unit and script tests;
-#             features: every harness/*/tests/run.sh and skill/*/tests/run.sh;
+#             features: every harness/*/tests/run.sh and skills/*/tests/run.sh;
 #             <kind>/<name>: that feature's tests/run.sh only.
 # Script part, in order: "shellcheck -x -S style" on scripts/*.sh and tests/*.sh (skipped
 # when it is not installed), a compile check of tools/*.py and pyflakes when installed, a
-# secret scan over harness/ skill/ upstream/, tests/test_tools.py, tests/test_install.sh,
+# secret scan over harness/ skills/ upstream/, tests/test_tools.py, tests/test_install.sh,
 # test_receive.sh, test_offer.sh.
 # A feature test exits 0 (pass), 77 (skipped, with a reason) or anything else (fail). A
 # test that passes may print "known failure: <test> (<why>)" lines for tests it lists as
@@ -39,7 +39,7 @@ case "$OS" in
 esac
 case "$ONLY" in
   ""|scripts|features) ;;
-  harness/*|skill/*) [ -f "$REPO/$ONLY/feature.toml" ] || { echo "test: $ONLY is no feature" >&2; exit 2; } ;;
+  harness/*|skills/*) [ -f "$REPO/$ONLY/feature.toml" ] || { echo "test: $ONLY is no feature" >&2; exit 2; } ;;
   *) usage ;;
 esac
 export JERO_OS="$OS"
@@ -86,14 +86,14 @@ if [ "$ONLY" = "" ] || [ "$ONLY" = scripts ]; then
   step "compile tools/*.py" compile_tools
   if command -v pyflakes >/dev/null 2>&1; then step "pyflakes tools tests" pyflakes tools tests
   else skip "pyflakes (not installed)"; fi
-  step "secret scan of harness/ skill/ upstream/" python3 tools/secretscan.py harness skill upstream
+  step "secret scan of harness/ skills/ upstream/" python3 tools/secretscan.py harness skills upstream
   step "tests/test_tools.py" python3 -m unittest tests/test_tools.py
   for t in test_install test_receive test_offer; do
     step "tests/$t.sh" bash "tests/$t.sh"
   done
 fi
 if [ "$ONLY" != scripts ]; then
-  for f in harness/*/ skill/*/; do
+  for f in harness/*/ skills/*/; do
     f="${f%/}"
     if [ -n "$ONLY" ] && [ "$ONLY" != features ] && [ "$ONLY" != "$f" ]; then continue; fi
     [ -f "$f/tests/run.sh" ] || continue

@@ -39,7 +39,7 @@ import os, shutil, sys
 sys.path.insert(0, os.path.join(sys.argv[1], "tools"))
 import srcfiles
 src, dst = sys.argv[1], sys.argv[2]
-names = ["harness", "skill", "upstream", "scripts", "tools", "tests", ".gitignore"]
+names = ["harness", "skills", "upstream", "scripts", "tools", "tests", ".gitignore"]
 for rel in srcfiles.list_files(src, [n for n in names if os.path.lexists(os.path.join(src, n))]):
     parts = rel.split("/")
     if "__pycache__" in parts or rel.endswith(".pyc") or parts[-1] == ".DS_Store":

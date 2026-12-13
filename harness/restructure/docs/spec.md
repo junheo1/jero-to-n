@@ -32,9 +32,9 @@ adopts it on its own by reading B.
 
 Top-level layout
 
-- The top level holds `harness/`, `skill/`, `upstream/`, `scripts/`, `tools/`, `tests/`,
+- The top level holds `harness/`, `skills/`, `upstream/`, `scripts/`, `tools/`, `tests/`,
   plus `dist/` and `research/`, which git ignores.
-- `harness/` and `skill/` hold every feature, whoever wrote it first. There is no folder split
+- `harness/` and `skills/` hold every feature, whoever wrote it first. There is no folder split
   by owner; the newest version of a feature is the source.
 - `scripts/` holds the programs a person runs. `tools/` holds the Python modules those
   programs use. `tests/` holds the tests of `scripts/` and `tools/`.
@@ -59,18 +59,18 @@ Harness features
 
 Skills
 
-- `skill/<skill>/` is one skill, and the folder name is the skill name. The whole folder is
+- `skills/<skill>/` is one skill, and the folder name is the skill name. The whole folder is
   the skill: it is linked as one entry. Skills are expected to be md files plus scripts.
 - Skills are flat. A skill made of other skills does not contain them: all of them sit side by
-  side in `skill/` and the parent names the others as required. The four sub-skills of
+  side in `skills/` and the parent names the others as required. The four sub-skills of
   `making-slides` (`outlining-talks`, `drawing-diagrams`, `building-decks`,
-  `reviewing-slides`) move to the top of `skill/`.
+  `reviewing-slides`) move to the top of `skills/`.
 - The sub-skills of `making-slides` reach the parent's scripts by a relative path today. That
   path is changed to the installed location of the parent, in B, and the change is offered to
   A through `upstream/`.
-- A feature that has both a harness part and a skill is split: the skill in `skill/<name>/`,
+- A feature that has both a harness part and a skill is split: the skill in `skills/<name>/`,
   the rest in `harness/<name>/`, committed together, and the skill requires the harness part.
-  jreview becomes `skill/jreview/` (`SKILL.md`, the format checker, its tests) and
+  jreview becomes `skills/jreview/` (`SKILL.md`, the format checker, its tests) and
   `harness/jreview/` (role prompts, reference files, the `REVIEW.md` template, its settings
   file, `docs/`). The role prompts are not registered agents: the skill starts general
   subagents and tells each to follow one role file, so they stay out of `agents/`.
@@ -80,9 +80,9 @@ Skills
 
 Feature declaration
 
-- Every folder under `harness/` and `skill/` has a small `feature.toml`: a one-line
+- Every folder under `harness/` and `skills/` has a small `feature.toml`: a one-line
   description and `requires`, the list of other features it needs (written as
-  `harness/<name>` or `skill/<name>`).
+  `harness/<name>` or `skills/<name>`).
 - What is installed is decided by the fixed subfolder names, not by a long declaration.
 
 Choosing and installing
@@ -91,7 +91,7 @@ Choosing and installing
   `~/.config/jero-to-n/features.list`. The repository carries an example list only. Without a
   list the install script installs nothing and says how to make one.
 - `dist/` is empty in git and is made by the install. `dist/.claude/` has the shape of
-  `~/.claude`. It holds links into `harness/` and `skill/`, and the two generated files:
+  `~/.claude`. It holds links into `harness/` and `skills/`, and the two generated files:
   `settings.json` (the fragments of the chosen features, deep-merged) and `AGENTS.md` (their
   fragments, joined). It holds no copies, so an edit in a feature folder is live at once and
   deleting `dist/` loses nothing. This is how A already uses its `dist/`.
@@ -204,7 +204,7 @@ Migration, in three pull requests
 
 ## Done when
 
-1. The repository top level holds `harness/`, `skill/`, `upstream/`, `scripts/`, `tools/` and `tests/`, and `jun-harness/`, `jun-skills/`, `mac-harness/` and the old scripts are gone.
+1. The repository top level holds `harness/`, `skills/`, `upstream/`, `scripts/`, `tools/` and `tests/`, and `jun-harness/`, `jun-skills/`, `mac-harness/` and the old scripts are gone.
 2. With a `features.list` that names a subset, `install.sh --apply --link` connects only those features to `dist/` and to the config folder, and `install.sh --check` exits 0.
 3. After a feature is removed from the list, `install.sh --apply --prune` removes that feature's links and no other entry.
 4. Install changes nothing and exits non-zero for a list with a missing `requires`, for two features that place the same path, and for a foreign entry that is in the way.

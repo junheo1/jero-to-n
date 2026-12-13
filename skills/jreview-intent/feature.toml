@@ -1,0 +1,2 @@
+description = "Adds a candidate per unmet acceptance criterion to a jreview run"
+requires = ["skills/jreview"]
