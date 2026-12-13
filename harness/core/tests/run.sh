@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of harness/core: the two guard hooks on sample input.
+# Tests of harness/core: the guard hooks on sample input.
 # Usage: harness/core/tests/run.sh      (HOOKS=DIR tests the hooks in DIR, for example an
 #                                        installed ~/.claude/hooks; default: this feature's)
 # Exit codes: 0 pass, 1 fail. Writes nothing.
@@ -30,4 +30,10 @@ check "git_push_guard blocks a remote branch deletion by colon refspec" 2 git_pu
   '{"tool_name": "Bash", "tool_input": {"command": "git push origin :main"}}'
 check "git_push_guard lets a normal push through" 0 git_push_guard.py \
   '{"tool_name": "Bash", "tool_input": {"command": "git push origin main"}}'
+check "rm_guard refuses a delete of the root folder" 2 rm_guard.py \
+  '{"tool_name": "Bash", "cwd": "/tmp", "tool_input": {"command": "rm -rf /"}}'
+check "rm_guard refuses a delete of everything in the home folder" 2 rm_guard.py \
+  '{"tool_name": "Bash", "cwd": "/tmp", "tool_input": {"command": "rm -rf ~/*"}}'
+check "rm_guard lets a delete of a project folder through" 0 rm_guard.py \
+  '{"tool_name": "Bash", "cwd": "/tmp/project", "tool_input": {"command": "rm -rf build/out"}}'
 exit "$fail"

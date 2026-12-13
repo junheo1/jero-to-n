@@ -426,6 +426,11 @@
             "type": "command",
             "timeout": 10,
             "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/git_push_guard.py\""
+          },
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "python3 \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/rm_guard.py\""
           }
         ]
       }

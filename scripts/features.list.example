@@ -11,6 +11,7 @@
 # scripts/install.sh --machine-settings FILE.
 harness/core
 harness/jflow
+harness/jflow3
 harness/jreview
 skills/making-slides
 skills/outlining-talks
@@ -27,3 +28,5 @@ skills/jreview-find
 skills/jreview-intent
 skills/jreview-sources
 skills/jreview-verify
+skills/web-research
+skills/writing-doc

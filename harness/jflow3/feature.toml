@@ -1,0 +1,2 @@
+description = "The jflow3 session structure: chief, plan, impl and review agents, the clone tool and the policy"
+requires = ["harness/core"]
