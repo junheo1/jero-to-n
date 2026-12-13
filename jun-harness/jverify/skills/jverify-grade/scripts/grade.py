@@ -14,7 +14,10 @@ The rules, in order:
   2. Size: green needs few changed lines, few files, one package, no config file and no
      test file changed; anything else gets the default grade (yellow)
   3. Spread: many files, many packages, or a Go package many others import  -> one step up
-  4. --min-grade raises the grade; nothing lowers it.
+  4. An acceptance file the change adds (.jverify/acceptance/<id>.toml) is not a sensitive
+     path: the grade is at least yellow and jverify-acceptance is added to the skills to
+     run. Changing or deleting one of the base, or any other file under .jverify/, is red.
+  5. --min-grade raises the grade; nothing lowers it.
 The numbers and patterns are in rules.toml; the base's .jverify/config.toml may set them.
 """
 import argparse
@@ -59,6 +62,7 @@ NOT_IN_LINES = ("test", "generated", "lock", "docs")
 IMPORT_BLOCK = re.compile(r'^\s*import\s*\((.*?)\)', re.M | re.S)
 IMPORT_ONE = re.compile(r'^\s*import\s+((?:[\w.]+\s+)?"[^"]+")', re.M)
 IMPORT_SPEC = re.compile(r'(?:([\w.]+)\s+)?"([^"]+)"')
+ACCEPTANCE = re.compile(r"\.jverify/acceptance/[^/]+\.toml")
 MODULE = re.compile(r'^\s*module\s+"?([^\s"]+)"?', re.M)
 
 
@@ -246,8 +250,10 @@ def file_facts(f, rules):
     lines = [re.sub(r"/\*.*?\*/", " ", t) if style == "c" else t
              for _n, t in f.added if t.strip() and not comment_only(t, style)]
     sensitive, content = [], []
+    acceptance = f.status == "added" and ACCEPTANCE.fullmatch(f.path) is not None
     for entry in rules["sensitive"]:
-        if matches(f.path, entry.get("paths", []), ignore_case=True) and entry["class"] not in sensitive:
+        if not acceptance and matches(f.path, entry.get("paths", []), ignore_case=True) \
+                and entry["class"] not in sensitive:
             sensitive.append(entry["class"])
         regexes = entry.get("content", {}).get(lang or "", [])
         hit = any(re.search(rx, line) for rx in regexes for line in lines) or \
@@ -260,7 +266,7 @@ def file_facts(f, rules):
     code_like = matches(f.path, rules["kinds"]["code"]) and k in ("code", "test", "generated")
     return {"path": ev(f.path), "kind": k, "language": lang, "added": len(f.added),
             "deleted": len(f.deleted), "sensitive": sensitive, "content": content,
-            "package": os.path.dirname(f.path) if code_like else None,
+            "package": os.path.dirname(f.path) if code_like else None, "acceptance": acceptance,
             "go": lang == "go" and code_like}
 
 
@@ -362,10 +368,17 @@ def run(repo, base_ref, head_ref, min_grade=None):
         notes.append("the change is empty: head is on the base branch; check --base")
     else:
         individual, steps = decide(files, totals, rules)
+        accepted = next((f["path"] for f in files if f["acceptance"]), None)
+        if accepted and individual == "green":
+            individual = "yellow"
+            steps.append({"step": "acceptance", "result": "yellow", "rule": "acceptance-file-added",
+                          "evidence": accepted})
         grade = highest(individual, min_grade)
         if grade != individual:
             steps.append({"step": "min-grade", "result": grade, "rule": "--min-grade", "evidence": None})
         recommended = list(rules["recommended"][grade])
+        if accepted and "jverify-acceptance" not in recommended:
+            recommended.append("jverify-acceptance")      # the other skills trust its [[replaces]]
         if grade == "red":
             why_red = next(st for st in steps if st["result"] in ("red", "wide", grade))
             person.append({"rule": "grade-red",

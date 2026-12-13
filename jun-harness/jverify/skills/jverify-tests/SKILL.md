@@ -67,6 +67,11 @@ caller's `GOFLAGS`, `GOWORK` and `GIT_` variables (a git hook sets `GIT_DIR`) ar
 - **New tests:** a test that is new on the head and passes runs `--reruns` more times.
 - **Temporary folder:** each side has its own `TMPDIR`, so what one side's tests leave
   there does not change the other side's results.
+- **`[[replaces]]`:** when the change adds one acceptance file (`.jverify/acceptance/<id>.toml`),
+  a test its `[[replaces]]` deletes (`action = "delete"`; without `test`, every test the base's
+  file had), or a subtest of one it rewrites, that no longer runs is not a `T-set` failure. It
+  goes to `needs_person`; `jverify-acceptance` (I-7) checks the file against the test side's
+  lock. Under Python older than 3.11 the file is not read (a note says so) and nothing is relaxed.
 
 ## Report
 

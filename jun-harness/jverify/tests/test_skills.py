@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = sorted(p for p in (ROOT / "skills").iterdir() if p.is_dir())
 MAX_SKILL_LINES = 100
-SHARED = ("codemap.py", "gitread.py", "globs.py", "gotest.py", "tree.py")
+SHARED = ("accread.py", "codemap.py", "gitread.py", "globs.py", "gotest.py", "tree.py")
 
 
 def front_matter(text):

@@ -181,6 +181,37 @@ class Harm(unittest.TestCase):
         self.assertEqual(step(result, "size")["rule"], "changed-lines")
 
 
+    def test_an_added_acceptance_file_is_yellow_with_jverify_acceptance_to_run(self):
+        self.repo.change({".jverify/acceptance/CH-1.toml": "schema = 1\n", CACHE: self.cache + lines(3)})
+        _c, result, _ = run(self.repo)
+        self.assertEqual((result["grade"], step(result, "harm")["result"]), ("yellow", "none"))
+        self.assertEqual(result["recommended"][-1], "jverify-acceptance")
+        self.assertEqual(result["recommended"].count("jverify-acceptance"), 1)
+
+    def test_an_added_acceptance_file_does_not_hide_other_harm(self):
+        self.repo.change({".jverify/acceptance/CH-1.toml": "schema = 1\n",
+                          "staticcheck.conf": self.repo.read("staticcheck.conf") + "\n"})
+        _c, result, _ = run(self.repo)
+        self.assertEqual((result["grade"], result["recommended"].count("jverify-acceptance")), ("red", 1))
+
+    def test_other_files_under_jverify_and_acceptance_files_of_the_base_stay_red(self):
+        for path in (".jverify/acceptance/sub/CH-1.toml", ".jverify/acceptance/notes.md", ".jverify/topology.toml"):
+            self.repo.change({path: "schema = 1\n"})
+            self.assertEqual(run(self.repo)[1]["grade"], "red", path)
+        base = self.repo.change({".jverify/acceptance/CH-1.toml": "schema = 1\n"})
+        for text in ("schema = 2\n", None):                # changed, then deleted
+            self.repo.change({".jverify/acceptance/CH-1.toml": text}, parent=base)
+            _c, result, _ = run(self.repo, base=base)
+            self.assertEqual(step(result, "harm")["rule"], "sensitive.verification")
+
+    def test_an_acceptance_file_raises_a_green_default_to_yellow(self):
+        base = self.repo.change({".jverify/config.toml": '[grading]\ndefault_grade = "green"\n'})
+        self.repo.change({".jverify/acceptance/CH-1.toml": "schema = 1\n"}, parent=base)
+        _c, result, _ = run(self.repo, base=base)
+        self.assertEqual((result["grade"], step(result, "acceptance")["rule"]), ("yellow", "acceptance-file-added"))
+        self.assertIn("jverify-acceptance", result["recommended"])
+
+
 class Settings(unittest.TestCase):
     """.jverify/config.toml on the base: grade with --base set to the commit that adds it."""
 

@@ -766,5 +766,76 @@ class OldPython(unittest.TestCase):
         self.assertIn("PATH", seen)                  # the stub did record the environment
         self.assertNotIn("JVERIFY_REEXEC", seen)
 
+ACCEPTANCE = """schema = 1
+[change]
+id = "{id}"
+title = "Tokens"
+type = "refactor"
+[[items]]
+n = 1
+criterion = "Tokens are checked as before."
+kind = "human"
+reason = "read the diff"
+[[replaces]]
+file = "{file}"
+action = "delete"
+reason = "The token format changed."
+"""
+
+
+def acceptance(file=TOKEN_TEST, name="CH-1"):
+    return {f".jverify/acceptance/{name}.toml": ACCEPTANCE.format(id=name, file=file)}
+
+
+class Replaces(unittest.TestCase):
+    """[[replaces]] of the acceptance file a change adds: I-1 findings go to a person."""
+
+    def setUp(self):
+        self.repo = Repo(self)
+
+    def test_a_deleted_test_file_it_names_goes_to_a_person(self):
+        self.repo.change({TOKEN_TEST: None, **acceptance()})
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (0, "pass"))
+        mine = [p for p in result["needs_person"] if p["rule"] == "I-1"]
+        self.assertEqual([p["evidence"] for p in mine], [TOKEN_TEST])
+        self.assertIn("test file deleted or renamed; named in [[replaces]]", mine[0]["why"])
+        self.assertIn("jverify-acceptance I-7", mine[0]["why"])
+
+    def test_an_edited_test_file_it_names_goes_to_a_person(self):
+        text = self.repo.read(TOKEN_TEST)
+        first = next(line for line in text.splitlines() if line.startswith("func Test"))
+        self.repo.change({TOKEN_TEST: text.replace(first, first + "\n\treturn"), **acceptance()})
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (0, "pass"))
+        self.assertTrue(any(p["rule"] == "I-1" and p["evidence"].startswith(TOKEN_TEST)
+                            for p in result["needs_person"]))
+
+    def test_a_file_it_does_not_name_still_fails(self):
+        self.repo.change({TOKEN_TEST: None, **acceptance(file="internal/auth/other_test.go")})
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (1, "fail"))
+
+    def test_two_acceptance_files_relax_nothing(self):
+        self.repo.change({TOKEN_TEST: None, **acceptance(), **acceptance(name="CH-2")})
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (1, "fail"))
+        self.assertTrue(any("more than one acceptance file" in n for n in result["notes"]))
+
+    def test_an_acceptance_file_that_cannot_be_read_relaxes_nothing(self):
+        self.repo.change({TOKEN_TEST: None, ".jverify/acceptance/CH-1.toml": "schema = \n"})
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (1, "fail"))
+        self.assertTrue(any("cannot be read" in n for n in result["notes"]))
+
+    def test_an_acceptance_file_of_the_base_relaxes_nothing(self):
+        on_base = self.repo.change(acceptance())
+        self.repo.git("push", "-q", "origin", f"{on_base}:refs/heads/main")
+        self.repo.git("fetch", "-q", "origin")
+        self.repo.change({TOKEN_TEST: None}, parent=on_base)
+        code, result, _ = self.repo.intake()
+        self.assertEqual((code, status(result, "I-1")), (1, "fail"))
+
+
 if __name__ == "__main__":
     unittest.main()

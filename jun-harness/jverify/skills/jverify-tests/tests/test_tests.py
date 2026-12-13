@@ -376,6 +376,67 @@ class Review(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
 
 
+TABLE = ('package cache\n\nimport "testing"\n\nfunc TestTable(t *testing.T) {\n'
+         '\tfor _, name := range []string{NAMES} {\n\t\tt.Run(name, func(t *testing.T) {})\n\t}\n}\n')
+TABLE_TEST = "internal/cache/table_test.go"
+
+
+def acceptance(action, test=None, file=TABLE_TEST):
+    """An acceptance file with one [[replaces]] entry, as {path: text}."""
+    text = ('schema = 1\n[change]\nid = "CH-1"\ntitle = "Table"\ntype = "refactor"\n'
+            '[[items]]\nn = 1\ncriterion = "As before."\nkind = "human"\nreason = "read it"\n'
+            f'[[replaces]]\nfile = "{file}"\naction = "{action}"\nreason = "The table changed."\n')
+    return {".jverify/acceptance/CH-1.toml": text + (f'test = "{test}"\n' if test else "")}
+
+
+class Replaces(unittest.TestCase):
+    """[[replaces]] of the acceptance file a change adds: T-set findings go to a person."""
+
+    @classmethod
+    def setUpClass(cls):
+        need_go()
+        cls.repo = repo_mod.Repo(repo_mod.ClassCleanup(cls))
+        cls.base = cls.repo.change({TABLE_TEST: TABLE.replace("NAMES", '"a", "edge"')})
+
+    def run_change(self, files):
+        self.repo.change(files, parent=self.base)
+        return grade(self.repo, base=self.base)
+
+    def person(self, result):
+        return [p["evidence"].partition(": ")[0] for p in result["needs_person"] if p["rule"] == "T-set"]
+
+    def test_a_deleted_test_it_names_goes_to_a_person(self):
+        code, result, _ = self.run_change({TABLE_TEST: None, **acceptance("delete", f"{PKG}:TestTable")})
+        self.assertEqual((code, status(result, "T-set")), (0, "pass"), result["checks"])
+        self.assertEqual(self.person(result), [f"{PKG}:TestTable"])
+        self.assertIn("jverify-acceptance I-7", result["needs_person"][-1]["why"])
+
+    def test_a_deleted_file_it_names_covers_the_tests_the_base_had_in_it(self):
+        code, result, _ = self.run_change({TABLE_TEST: None, **acceptance("delete")})
+        self.assertEqual((code, status(result, "T-set")), (0, "pass"), result["checks"])
+        self.assertIn(f"{PKG}:TestTable", self.person(result))
+
+    def test_a_removed_subtest_of_a_rewritten_test_goes_to_a_person(self):
+        code, result, _ = self.run_change({TABLE_TEST: TABLE.replace("NAMES", '"a"'),
+                                           **acceptance("rewrite", f"{PKG}:TestTable")})
+        self.assertEqual((code, status(result, "T-set")), (0, "pass"), result["checks"])
+        self.assertEqual(self.person(result), [f"{PKG}:TestTable/edge"])
+
+    def test_a_rewritten_test_that_is_gone_still_fails(self):
+        code, result, _ = self.run_change({TABLE_TEST: None, **acceptance("rewrite", f"{PKG}:TestTable")})
+        self.assertEqual((code, status(result, "T-set")), (1, "fail"), result["checks"])
+
+    def test_a_test_it_does_not_name_still_fails(self):
+        code, result, _ = self.run_change({TABLE_TEST: None, **acceptance("delete", f"{PKG}:TestOther")})
+        self.assertEqual((code, status(result, "T-set")), (1, "fail"), result["checks"])
+        self.assertEqual(self.person(result), [])
+
+    def test_an_acceptance_file_that_cannot_be_read_relaxes_nothing(self):
+        code, result, _ = self.run_change({TABLE_TEST: None, ".jverify/acceptance/CH-1.toml": "schema =\n"})
+        self.assertEqual((code, status(result, "T-set")), (1, "fail"), result["checks"])
+        self.assertTrue(any("cannot be read" in n for n in result["notes"]))
+
+
 class WritingOut(unittest.TestCase):
     """tree.Tree with a made-up listing."""
 

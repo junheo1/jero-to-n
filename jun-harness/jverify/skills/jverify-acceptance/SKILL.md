@@ -96,5 +96,5 @@ Name the acceptance file, its lock state (`matched`, `differs`, `absent`), each 
 
 - **Who ran it:** the scripts cannot tell who wrote or locked the files (step 2 must be
   followed); a renamed branch with no task id escapes the left-out check.
-- **Not here yet:** `[[replaces]]` in the other skills (V7b2b). A disputed test that fails
-  still fails jverify-tests until the decision is locked.
+- **Other skills:** intake (I-1), tests (T-set) and mutation (M-0, M-4) send what `[[replaces]]`
+  names to a person and trust I-7 here. A disputed test that fails still fails jverify-tests.

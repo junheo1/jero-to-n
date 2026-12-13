@@ -53,7 +53,13 @@ To person (`needs_person`), not failed:
 - a new test that does not build or run on the base's code (it uses a new name), or that
   passes there but, mutated alone, catches mutants the base's tests did not (at most 5
   are mutated alone; the rest go to a person too); a new test method (a suite's);
-- an M-0 failure the base has too, or an unstable one.
+- an M-0 failure the base has too, or an unstable one;
+- a test file named by `[[replaces]]` of the one acceptance file the change adds: for M-0 and
+  M-4 it stays as the head has it (`jverify-acceptance` I-7 checks it against the lock).
+
+Acceptance tests (in the `[tests].acceptance` files of that file) all run on the base's code and
+are listed in `new_tests` with `acceptance: true`. M-2 does not judge them: `jverify-acceptance`
+(A-1) does, by change type. Under Python older than 3.11 the file is not read; `notes` says so.
 
 M-0 and M-4 run only when a test file changed; M-1 and M-4 only when Go code changed;
 M-2 only when both did. gremlins does not run once M-0 has failed. gremlins gives no
@@ -69,7 +75,7 @@ consent; add `$(go env GOPATH)/bin` to `PATH`).
 - **M-1:** add tests that catch the listed mutants (each is `file:line:column TYPE`).
 - **M-4:** put the weakened test back as it was.
 - **M-2:** write a test that fails without the change. For a refactor that keeps the
-  behaviour, say so: a person decides.
+  behaviour, say so: a person decides, or its tests go in an acceptance file of type `refactor`.
 
 Never lower `--min-kill`, edit this skill, or delete tests to make a check pass.
 
@@ -83,10 +89,9 @@ settle it.
 
 - **Language:** Go only; gremlins mutates only what its mutators know (comparisons,
   arithmetic, increments, negatives, ...). A change no mutator touches has no mutant.
-- **Modules:** gremlins runs per module that holds changed code; tested on repositories
-  with one module.
-- **New tests:** at most 30 are run on the base's code; top-level `Test` and `Fuzz`
-  functions only. New subtests and table rows in an existing test are not checked.
+- **Modules:** gremlins runs per module with changed code; tested on one-module repositories.
+- **New tests:** at most 30 (acceptance tests aside) are run on the base's code; top-level `Test`
+  and `Fuzz` functions only. New subtests and table rows in an existing test are not checked.
 - **Test files:** `_test.go` files and files under `testdata/`; a helper outside those is
   code, mutated like the rest.
 - **Time:** gremlins runs the tests once per mutant, twice when a test file changed.

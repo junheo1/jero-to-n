@@ -15,6 +15,8 @@ Rules (`person`: passes, listed in needs_person for a person to look at):
         class or type; an existing function no longer found; a skip marker or a build
         constraint added to a test file                                            -> fail
         code added outside functions in an existing test file                      -> person
+        any of these in a file that [[replaces]] of the acceptance file the change adds
+        names (accread.py)                                                         -> person
   I-1b  test support touched (TestMain, init, os.Exit, conftest.py, autouse fixture) -> person
   I-2   a new suppression comment: without a rule name and `reason:` -> fail, with -> person
   I-3   a protected checker setting changed (a file, or a checker's table in pyproject.toml,
@@ -56,6 +58,7 @@ except ModuleNotFoundError:           # Python older than 3.11: rerun under a ne
     sys.exit(3)                       # an error, never "fail"
 from pathlib import Path
 
+import accread
 from codemap import Unparsable, functions, ini_sections, scopes, toml_tables
 from gitread import Blobs, GitError, changed_files, git
 from globs import matches
@@ -106,28 +109,37 @@ def any_match(regexes, text):
     return any(re.search(rx, text) for rx in regexes)
 
 
-def rule_i1(files, rules):
-    """(fails, person) [(evidence, why)]"""
-    fails, person = [], []
+def rule_i1(files, rules, replaced=()):
+    """(fails, person) [(evidence, why)]; the findings in a file of `replaced` go to person."""
+    all_fails, person = [], []
     for f in files:
-        name = language_name(f.path, rules)
-        lang = rules["languages"].get(name, {})
-        if matches(f.path, rules["tests"]["patterns"]):
-            if f.status == "deleted":
-                fails.append((ev(f), "test file deleted or renamed"))
-                continue
-            if f.deleted:
-                fails.append((ev(f, f.deleted[0][0]), "existing lines of a test file changed or removed"))
-            for n, text in f.added:
-                if any_match(lang.get("skip_markers", []), text):
-                    fails.append((ev(f, n), "skip marker added"))
-                if any_match(lang.get("build_constraints", []), text):
-                    fails.append((ev(f, n), "build constraint added to a test file"))
-            if f.status == "modified" and f.added:
-                _existing_functions(f, name, fails, person)
-        elif matches(f.path, rules["tests"]["data"]) and f.status != "added" and f.content_changed:
-            fails.append((ev(f), f"test data file {'deleted or renamed' if f.status == 'deleted' else 'changed'}"))
-    return fails, person
+        fails = _i1_file(f, rules, person)
+        if f.path in replaced:
+            person += [(e, f"{w}; {accread.WHY}") for e, w in fails]
+        else:
+            all_fails += fails
+    return all_fails, person
+
+
+def _i1_file(f, rules, person):
+    fails = []
+    name = language_name(f.path, rules)
+    lang = rules["languages"].get(name, {})
+    if matches(f.path, rules["tests"]["patterns"]):
+        if f.status == "deleted":
+            return [(ev(f), "test file deleted or renamed")]
+        if f.deleted:
+            fails.append((ev(f, f.deleted[0][0]), "existing lines of a test file changed or removed"))
+        for n, text in f.added:
+            if any_match(lang.get("skip_markers", []), text):
+                fails.append((ev(f, n), "skip marker added"))
+            if any_match(lang.get("build_constraints", []), text):
+                fails.append((ev(f, n), "build constraint added to a test file"))
+        if f.status == "modified" and f.added:
+            _existing_functions(f, name, fails, person)
+    elif matches(f.path, rules["tests"]["data"]) and f.status != "added" and f.content_changed:
+        fails.append((ev(f), f"test data file {'deleted or renamed' if f.status == 'deleted' else 'changed'}"))
+    return fails
 
 
 def _existing_functions(f, lang, fails, person):
@@ -301,7 +313,8 @@ def run(repo, base_ref, head_ref):
         files = changed_files(repo, base, head, blobs)
     finally:
         blobs.close()
-    i1_fail, i1_person = rule_i1(files, rules)
+    acc = accread.read(files, notes)
+    i1_fail, i1_person = rule_i1(files, rules, acc.replaced)
     i2_bad, i2_ok = rule_i2(files, rules)
     i3_fail, i3_person = rule_i3(files, rules)
     checks = [check("I-1", i1_fail), check("I-2", i2_bad), check("I-3", i3_fail)]

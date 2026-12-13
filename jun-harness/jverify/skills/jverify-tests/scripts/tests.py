@@ -18,7 +18,8 @@ Checks (fail unless said otherwise):
              subtests count too); a package fails with no failing test (TestMain, init,
              a panic) when it did not on the base
   T-set      a test or subtest that passed on the base is skipped on the head, or runs
-             under that name in no package of the head
+             under that name in no package of the head (one that [[replaces]] of the
+             acceptance file the change adds deletes or rewrites: accread.py -> person)
   T-flaky    a failing test passes on a rerun, or a new test fails on one of its runs or
              cannot be rerun -> unknown, and listed in needs_person
 Failures and instability the base has too are listed in needs_person, not failed.
@@ -31,6 +32,7 @@ import stat
 import sys
 import tempfile
 
+import accread
 from gitread import Blobs, GitError, changed_files, git
 from gotest import GoMissing, go_test, run_regex, top
 from tree import Tree, TreeError, in_scope, owner
@@ -70,9 +72,8 @@ def plan(changes, trees, all_packages):
 class Side:
     """The test results of one commit; test ids are `<package folder>:<Test>[/sub]`."""
     def __init__(self):
-        self.results, self.packages, self.counts = {}, {}, {}
-        self.build_failed, self.errors, self.stopped = set(), [], False
-        self.alone = set()         # packages that failed in a rerun with no failing test
+        self.results, self.packages, self.counts = {}, {}, {}   # alone: failed in a rerun, no failing test
+        self.build_failed, self.errors, self.stopped, self.alone = set(), [], False, set()
 
 
 def _rel_folder(mod, pattern):
@@ -116,8 +117,7 @@ def rerun(tree, test_ids, count, log, opts, alone=None):
     are left out. Packages that fail in a rerun with no failing test go into `alone`."""
     by_folder = {}
     for tid in test_ids:
-        folder, _, name = tid.partition(":")
-        by_folder.setdefault(folder, []).append(name)
+        by_folder.setdefault(tid.partition(":")[0], []).append(tid.partition(":")[2])
     out = {}
     for folder, names in sorted(by_folder.items()):
         target = tree.pattern(folder)
@@ -198,9 +198,9 @@ def _failures(head, base, head_state, base_state, reruns):
     return new_fail, flaky, old
 
 
-def _set_changes(head, base, base_state):
-    """Tests that passed on the base and are skipped, or gone, on the head."""
-    missing, skipped = [], []
+def _set_changes(head, base, base_state, acc):
+    """(tests that passed on the base and are skipped or gone on the head, the gone ones [[replaces]] names)"""
+    missing, skipped, replaced = [], [], []
     head_names = {t.partition(":")[2] for t in head.results}
     for tid, r in sorted(base.results.items()):
         folder, _, name = tid.partition(":")
@@ -210,12 +210,14 @@ def _set_changes(head, base, base_state):
             skipped.append(f"{tid}: passed on the base, skipped on the head")
         elif tid not in head.results and name not in head_names \
                 and (tid == top(tid) or top(tid) in head.results):
-            missing.append(f"{tid}: passed on the base, did not run on the head")
-    return missing + skipped
+            (replaced if acc.excuses(tid) else missing).append(
+                f"{tid}: passed on the base, did not run on the head")
+    return missing + skipped, replaced
 
 
-def compare(head, base, head_state, base_state, reruns, new_reruns, new, notes):
+def compare(head, base, head_state, base_state, reruns, new_reruns, new, notes, acc):
     """(checks, needs_person)"""
+    gone, replaced = _set_changes(head, base, base_state, acc)
     build = sorted(p for p in head.build_failed if p not in base.build_failed)
     both = sorted(p for p in head.build_failed if p in base.build_failed)
     if head.errors and not base.errors and not head.stopped:
@@ -228,8 +230,7 @@ def compare(head, base, head_state, base_state, reruns, new_reruns, new, notes):
             flaky.append(f"{tid}: a new test that failed {new_reruns[tid][1]} of {new_reruns[tid][0]} reruns")
     checks = [check("T-build", build, "tests no longer build or run"),
               check("T-fail", new_fail, "tests fail on the head and not on the base"),
-              check("T-set", _set_changes(head, base, base_state),
-                    "tests that ran on the base do not run on the head"),
+              check("T-set", gone, "tests that ran on the base do not run on the head"),
               check("T-flaky", flaky, "tests whose result changes from run to run", status="unknown")]
     if both and not build:
         checks[0] = {"id": "T-build", "status": "unknown", "why": "tests do not build on the base either",
@@ -245,7 +246,7 @@ def compare(head, base, head_state, base_state, reruns, new_reruns, new, notes):
     person = [{"rule": "T-flaky", "evidence": e, "why": "an unstable test hides real failures"} for e in flaky]
     person += [{"rule": "T-fail", "evidence": e, "why": "the base has this too; not caused by this change"}
                for e in old]
-    return checks, person
+    return checks, person + [{"rule": "T-set", "evidence": e, "why": accread.WHY} for e in replaced]
 
 
 # --- a run --------------------------------------------------------------------------
@@ -268,12 +269,12 @@ def run(repo, base_ref, head_ref, opts, folder):
         changes = changed_files(repo, base, head, blobs)
         if not changes:
             return _unknown(result, "the change is empty: head is on the base branch; check --base")
+        acc = accread.read(changes, notes)
         work.append(tempfile.mkdtemp(prefix="jverify-tests-"))
         base_tree = Tree(repo, base, os.path.join(work[-1], "tree"), blobs)
         work.append(tempfile.mkdtemp(prefix="jverify-tests-"))
         head_tree = Tree(repo, head, os.path.join(work[-1], "tree"), blobs)
-        blobs.close()
-        blobs = None
+        blobs = blobs.close()                 # None: closed
         folders, whole = plan(changes, (base_tree, head_tree), opts.all)
         result["packages"] = sorted(folders) + [f"{m}/..." for m in sorted(whole)]
         if not folders and not whole:
@@ -293,10 +294,9 @@ def run(repo, base_ref, head_ref, opts, folder):
         if not (opts.reruns and not base_side.errors):
             new = []
         new_reruns = rerun(head_tree, new, opts.reruns, log, opts) if new else {}
-        checks, person = compare(head_side, base_side, head_state, base_state, reruns, new_reruns, new, notes)
+        checks, person = compare(head_side, base_side, head_state, base_state, reruns, new_reruns, new, notes, acc)
         notes += [f"base: {e}" for e in base_side.errors]
-        if head_tree.skipped:
-            notes.append(f"not written out (submodules and the like): {head_tree.skipped[:5]}")
+        notes += [f"not written out (submodules and the like): {head_tree.skipped[:5]}"] * bool(head_tree.skipped)
         result.update(checks=checks, needs_person=person, counts={
             "head_tests": sum(r != "skip" for r in head_side.results.values()),
             "head_failed": len(head_state),

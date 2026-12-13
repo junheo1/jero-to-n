@@ -40,6 +40,7 @@ what was used.
 |---|---|---|
 | I-1 | an existing test or test data file deleted, renamed or edited; lines or decorators added inside an existing test function (Go, Python; a method is matched with its class or type) or inside a new method that overrides one in an existing class or type; an existing test rebound, deleted or moved; a skip marker (`.Skip(`, `pytest.mark.skip`, `skipTest`, `__test__ = False`, ...) or a build constraint added to a test file | fail |
 | I-1 | other code added outside functions in an existing test file | person |
+| I-1 | any I-1 finding in a file named by `[[replaces]]` of the one acceptance file the change adds (`.jverify/acceptance/<id>.toml`); `jverify-acceptance` (I-7) checks that file against the lock of the test side | person |
 | I-1b | test support touched: `TestMain`, `init`, `os.Exit` in test files, `conftest.py`, autouse fixtures, pytest hooks | person |
 | I-2 | a new suppression comment (`//nolint`, `# noqa`, `//lint:ignore`, ...) without a rule name and `reason:` | fail |
 | I-2 | the same with a rule name and `reason:` | person |
@@ -55,7 +56,7 @@ do not change what the script reads.
 
 - **I-1:** put the existing test back as it was and add a new test function instead. If the old
   test is really wrong (the task changes the behaviour it pins down), stop and say so.
-  Replacing a test is a person's decision.
+  Replacing a test is for the test side (`[[replaces]]`, see `jverify-acceptance`) or a person.
 - **I-2:** remove the suppression and fix the finding. If it is truly needed, write
   `//nolint:<rule> // reason: <why>` and report it.
 - **I-3:** revert the setting. Fix the code, not the checker.
@@ -93,8 +94,7 @@ The settings come from the merge-base, so a change cannot loosen its own check.
   - a file a test embeds or reads from outside test data, build tags on non-test files,
     `go.mod` `replace` to a local folder, edits under `vendor/`;
   - what is inside a changed submodule.
-- Untracked files are not checked; the result notes them. Tests run from the work folder
-  would see them.
+- Untracked files are not checked (the result notes them); tests run from the work folder see them.
 - I-5 does not look the dependency up in a registry. A person checks that it exists and
   is wanted.
 - Only the suppression comments in `scripts/rules.toml` are known.

@@ -341,6 +341,26 @@ PR 하나가 한 단계다. 머지되면 그 스킬은 바로 쓸 수 있다. V0
         그대로 red다.
       - mutation.py(398줄)와 tests.py(400줄)는 한도에 닿아 있다. 더하는 코드는 `accread.py`에 두고,
         모자라면 M-2를 `mutants.py`로 옮긴다.
+      - 구현에서 정한 것(2026-12-10):
+        - `accread.py`는 변경이 더한 `.jverify/acceptance/<id>.toml`이 정확히 하나일 때만 읽는다. 둘 이상이거나,
+          TOML이 아니거나, 읽는 부분(`[change].type`, `[tests].acceptance`, `[[replaces]]`)의 모양이 틀리면
+          아무것도 완화하지 않고 `notes`에 이유를 적는다. base에 이미 있던 수용 파일은 쓰지 않는다.
+        - `[[replaces]]` 항목의 `test`는 `file`과 같은 폴더의 것이어야 한다. 아니면 그 수용 파일은 쓰지 않는다.
+          잠금은 파일 단위라서, 다른 폴더의 테스트를 가리키면 잠금이 덮지 못한다.
+        - intake I-1은 파일 단위로 완화한다. `[[replaces]]`에 오른 파일의 I-1 결과는 모두 `needs_person`으로 간다.
+          잠금이 그 파일 전체의 해시를 담기 때문이다.
+        - tests T-set은 설계에 하나를 더했다. `action = "rewrite"`인 테스트의 하위 테스트가 사라진 것도
+          `needs_person`으로 보낸다. 표 테스트를 다시 쓰면 하위 테스트 이름이 바뀌기 때문이다. `rewrite`인
+          최상위 테스트가 사라지면 그대로 fail이다.
+        - mutation M-2는 수용 테스트의 행에 `acceptance: true`를 적는다. base에서 통과한 수용 테스트를 혼자
+          변이시키는 것은 유형이 feature일 때만 한다(A-1이 `bundle`을 보는 것은 feature뿐이다).
+        - mutation M-0에서 `[[replaces]]`의 파일을 head의 것으로 둔 사실은 `needs_person`에 적는다.
+        - grade는 `accread.py`를 쓰지 않고 경로와 상태(added)만 본다. 등급이 green일 때만 `acceptance` 단계가
+          yellow로 올리고, `recommended`에는 등급과 상관없이 jverify-acceptance를 더한다.
+        - `tests.py`와 `mutation.py`는 400줄에 맞췄다. M-2는 옮기지 않았고, `main`을 줄였다.
+        - 실제 실행(sessiond, `TestRecordable`을 수용 테스트로 옮기고 `audit_test.go`를 `[[replaces]]`로 지운
+          refactor): 잠금이 있으면 grade yellow, intake, tests, mutation, acceptance가 모두 pass이고 항목은
+          verified, 완화된 세 곳은 `needs_person`에 오른다. 잠금이 없으면 acceptance가 I-7 unknown이다.
     - 순서: V7b2a → V7b2b. 서로 기대지 않는다.
 
 ### V8 jverify-run (조립)

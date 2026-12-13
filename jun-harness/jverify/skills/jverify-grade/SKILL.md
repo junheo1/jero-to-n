@@ -41,7 +41,9 @@ When something else will trust the result, pass `--base` as a fixed commit SHA.
    grade, yellow.
 3. **Spread → one step up.** 21 or more files, 4 or more packages, or a changed Go
    package that 10 or more other packages import.
-4. **`--min-grade`** raises the grade. Nothing lowers it.
+4. **An added acceptance file** (`.jverify/acceptance/<id>.toml`) is not a sensitive path. The
+   grade is at least yellow, and `jverify-acceptance` is added to `recommended` at any grade.
+5. **`--min-grade`** raises the grade. Nothing lowers it.
 
 What counts:
 
@@ -61,14 +63,13 @@ What counts:
 | yellow | the green ones, `jverify-mutation`, `jverify-review` |
 | red | the yellow ones, `jverify-acceptance`; and a person looks at it (`needs_person`) |
 
-Run only the skills that are installed. Report the ones you could not run as not checked
-(see `jverify-basics`).
+Run only the installed skills; report the ones you could not run as not checked (`jverify-basics`).
 
 ## Settings
 
 A repository can change the numbers and add to the rules in `.jverify/config.toml` on the
 base branch. The change being graded cannot: settings are read from the merge-base, and
-a change to `.jverify/` is itself red.
+a change to `.jverify/` (all but an added acceptance file) is itself red.
 
 ```toml
 [grading]
@@ -91,10 +92,9 @@ in a `[[sensitive]]` entry adds Go packages whose use makes the change red.
 
 ## Limits
 
-- Fan-in is counted for Go only, from the import lines of the head's non-test files.
-  `vendor/` and `testdata/` are not read.
-- Each added line is read on its own: `sync` used through a value from another file is missed.
-- The grade sees only the diff. It does not know what the change is for. When you know the
-  change is riskier than it looks, pass `--min-grade`.
+- Fan-in is counted for Go only, from the head's non-test files (not `vendor/`, `testdata/`).
+- Each added line is read alone: `sync` used through a value from another file is missed.
+- The grade sees only the diff, not what the change is for. When you know the change is riskier
+  than it looks, pass `--min-grade`.
 - The sensitive paths are broad on purpose: `**/mem*` also matches `member.go`.
 - Uncommitted and untracked files are not graded; `notes` says so.

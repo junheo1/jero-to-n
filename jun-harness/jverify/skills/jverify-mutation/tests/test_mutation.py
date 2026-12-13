@@ -195,6 +195,37 @@ class Real(unittest.TestCase):
         self.assertEqual([p["evidence"] for p in people(result, "M-2")], ["internal/audit:TestLabel"])
         self.assertEqual(result["mutants"]["head"]["kill_ratio"], 1.0)
 
+    def acceptance(self, body):
+        return {".jverify/acceptance/CH-1.toml": (
+            'schema = 1\n[change]\nid = "CH-1"\ntitle = "Audit"\ntype = "refactor"\n[[items]]\nn = 1\n'
+            'criterion = "As before."\nkind = "human"\nreason = "read it"\n' + body)}
+
+    def test_an_acceptance_test_that_passes_on_the_base_is_left_to_jverify_acceptance(self):
+        accept = "internal/audit/accept_test.go"
+        head = self.audit_test().split("\nfunc ", 1)[0]          # the package line and the imports
+        self.repo.change({AUDIT: self.green(), accept: head + CURRENT_BEHAVIOUR_TEST,
+                          **self.acceptance(f'[tests]\nacceptance = ["{accept}"]\n')})
+        code, result, _ = run(self.repo)
+        self.assertEqual((code, status(result, "M-2")), (0, "pass"), result["checks"])
+        (row,) = result["new_tests"]
+        self.assertEqual((row["test"], row["revert"], row["counts"], row["acceptance"]),
+                         ("internal/audit:TestRecordableAgain", "survived", "undecided", True))
+        self.assertEqual(people(result, "M-2"), [])
+        self.assertIn("1 acceptance tests left to jverify-acceptance",
+                      next(c for c in result["checks"] if c["id"] == "M-2")["why"])
+
+    def test_a_test_file_named_in_replaces_stays_as_the_head_has_it_in_m0(self):
+        flipped = self.audit().replace("== nil", "!= nil")
+        test = self.audit_test().replace("if Recordable(", "if !Recordable(").replace(
+            "if !Recordable(", "if Recordable(", 1)           # both assertions the other way round
+        body = f'[[replaces]]\nfile = "{AUDIT_TEST}"\naction = "rewrite"\nreason = "The rule is the other way round."\n'
+        self.repo.change({AUDIT: flipped, AUDIT_TEST: test, **self.acceptance(body)})
+        code, result, _ = run(self.repo)
+        self.assertEqual(status(result, "M-0"), "pass", result["checks"])
+        (who,) = people(result, "M-0")
+        self.assertEqual(who["evidence"], AUDIT_TEST)
+        self.assertIn("jverify-acceptance I-7", who["why"])
+
     def test_a_bug_fix_test_that_fails_on_the_base_counts(self):
         fixed = self.repo.read("internal/cache/cache.go")
         broken = fixed.replace("oldest := c.order[0]\n\t\t\tc.order = c.order[1:]",
