@@ -1,0 +1,62 @@
+# Global settings for Claude Code and Codex
+
+[한국어](README.ko.md)
+
+One set of global instructions, skills and hooks for both Claude Code and Codex. Clone this
+repository on any computer and run `scripts/deploy.sh` to use it there.
+
+## Deploy
+
+Requires `bash` and `python3`.
+
+```sh
+scripts/deploy.sh          # check the hooks and show what would change
+scripts/deploy.sh --apply  # do it
+```
+
+`--apply` links three places in your home folder to this repository:
+
+| Home | Repository |
+|---|---|
+| `~/.claude` | `claude/` |
+| `~/.codex` | `codex/` |
+| `~/.agents/skills` | `skills/` |
+
+It also generates `codex/hooks.json` from the hooks in `harness/settings.json`.
+
+Before you apply:
+
+- **Your current setup is set aside, not merged.** An existing folder is renamed to
+  `<name>.backup-<time>`. Settings, permissions, hooks, skills, chats, plugins and the Codex login in
+  it are not carried over. Moving them is still to be decided (`plan1.md`).
+- Quit Claude Code and Codex first.
+- Keep the clone where it is. The links hold its full path, so run `--apply` again if you move it.
+
+To undo, delete the three links and rename the backups to their old names.
+
+## What to edit
+
+| To change | Edit |
+|---|---|
+| Global instructions | `AGENTS.md` |
+| Skills | `skills/<name>/SKILL.md` |
+| Claude Code settings and hook registration | `harness/settings.json` |
+| Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
+
+`claude/` and `codex/` only connect these files to the names each program reads.
+
+After changing a hook registration, run `scripts/deploy.sh --apply` again and trust the hook with
+`/hooks` in Codex. Other edits apply to new sessions without a deploy.
+
+## Files that are not committed
+
+Because the home folders are links, the programs write chats, caches and the Codex login into
+`claude/` and `codex/`. `.gitignore` ignores everything there except the managed files.
+
+**`git clean -fdx`, or deleting this folder, deletes those chats and the login too.**
+
+## Test
+
+```sh
+python3 -m unittest tests/test_deploy.py
+```

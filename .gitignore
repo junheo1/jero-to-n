@@ -1,0 +1,16 @@
+# ~/.claude and ~/.codex link to these folders, so the programs write chats, logins and caches
+# here. Ignore everything and allow only the managed files.
+/claude/*
+!/claude/CLAUDE.md
+!/claude/settings.json
+!/claude/hooks
+!/claude/skills
+
+/codex/*
+!/codex/AGENTS.md
+!/codex/hooks
+
+# Written by the Claude Code skill sync
+/skills/.trash/
+
+__pycache__/
