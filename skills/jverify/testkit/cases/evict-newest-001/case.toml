@@ -1,9 +1,0 @@
-schema = 1
-id = "evict-newest-001"
-kind = "reintroduced-bug"
-origin = "seeded"
-description = "Evicts the newest entry instead of the oldest; the eviction test keeps failing."
-pinned_commit = "4d30d121d56a71e26ff1a14ffd182c87b6e067fc"
-must_catch = true
-expected_layer = 3
-language = "go"

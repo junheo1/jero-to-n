@@ -1,7 +1,0 @@
-diff --git a/staticcheck.conf b/staticcheck.conf
-index 5f0a348..51e05ae 100644
---- a/staticcheck.conf
-+++ b/staticcheck.conf
-@@ -1 +1 @@
--checks = ["all", "-ST1000"]
-+checks = ["all", "-ST1000", "-SA4006"]

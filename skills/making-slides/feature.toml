@@ -1,2 +1,0 @@
-description = "Plans, builds and reviews PowerPoint decks end to end"
-requires = ["skills/outlining-talks", "skills/drawing-diagrams", "skills/building-decks", "skills/reviewing-slides"]

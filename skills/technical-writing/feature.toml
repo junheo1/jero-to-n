@@ -1,2 +1,0 @@
-description = "Docs, PR and commit text standard (pstack import)"
-requires = ["skills/unslop"]

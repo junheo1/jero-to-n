@@ -1,2 +1,0 @@
-description = "Lists suspected defects a branch adds as unverified candidates of a jreview run"
-requires = ["skills/jreview"]

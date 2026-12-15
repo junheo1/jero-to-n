@@ -1,3 +1,0 @@
-branch = "fix-validate"
-parent = "01-base"
-message = "Reject empty tokens and tokens at their expiry instant"

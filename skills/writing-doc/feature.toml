@@ -1,2 +1,0 @@
-description = "Writes, revises, or reviews an English technical document from notes, sources, or code findings"
-requires = ["skills/technical-writing", "skills/unslop"]

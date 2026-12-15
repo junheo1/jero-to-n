@@ -1,2 +1,0 @@
-description = "The jflow session structure: role agents, ledger tool, hooks and their settings"
-requires = ["harness/core"]
