@@ -1,0 +1,22 @@
+# Protected paths on Linux. The format is explained in common.txt.
+protect-all     /home/*        # other people's homes; your own home follows common.txt
+protect-all     /root
+protect-all     /boot
+protect-all     /dev
+protect-all     /etc
+protect-all     /lib
+protect-all     /lib64
+protect-all     /opt
+protect-all     /proc
+protect-all     /run
+protect-all     /bin
+protect-all     /sbin
+protect-all     /srv
+protect-all     /sys
+protect-all     /usr
+protect-all     /var
+protect-folder  /mnt/*
+protect-folder  /media/*
+allow-inside    /tmp
+allow-inside    /var/tmp
+allow-inside    $TMPDIR

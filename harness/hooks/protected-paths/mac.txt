@@ -1,0 +1,15 @@
+# Protected paths on macOS. The format is explained in common.txt.
+protect-all     /System
+protect-all     /Library
+protect-all     /Applications
+protect-all     /usr
+protect-all     /bin
+protect-all     /sbin
+protect-all     /opt
+protect-all     /private       # the real place of /etc and /var
+protect-all     ~/Library
+protect-folder  /Users/*
+protect-folder  /Volumes/*     # external disks
+allow-inside    /private/tmp
+allow-inside    /tmp           # a link to /private/tmp
+allow-inside    $TMPDIR

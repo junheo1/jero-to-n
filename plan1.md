@@ -4,8 +4,8 @@
 
 ## 1. settings.json의 구역과 순서
 
-JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 지금 `harness/settings.json`에는 빈 `hooks`만
-있다.
+JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 지금 `harness/settings.json`에는
+`permissions.deny` 5개와 `hooks`만 있다.
 
 제안: 모델 → 권한 → 환경 → 화면, 알림 → 훅
 
@@ -36,9 +36,42 @@ JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 
 
 ## 4. main에서 가져올 스킬과 훅
 
-- 훅 후보: `rm_guard`, `git_push_guard`, `secret_guard`. `secret_guard`는 Codex의 `apply_patch` 입력을 읽는
-  코드를 추가해야 한다.
+- 훅: 예전 가드를 `guard_*.py`로 새로 쓴다. 하나씩 정한다.
+  - `guard_rm`: 확정하고 구현했다. 아래 참고.
+  - `guard_git_push`, `guard_secret`, `guard_secret_read`: 아직 정하지 않았다. 비밀값 훅은 Codex의
+    `apply_patch` 입력도 읽어야 한다.
 - 스킬: 아직 고르지 않았다.
+
+### guard_rm (확정)
+
+묻는 창을 띄우지 않는다. 막을 것은 건너뛰고 기록한 뒤, 작업이 끝날 때 `report_skipped.py`가 모아서 보여준다.
+
+| 상황 | 처리 |
+|---|---|
+| 현재 프로젝트, 임시 폴더 안 | 실행 |
+| 보호할 경로, 그 밖의 위치 | 건너뛰고 기록 |
+| 대상이 불분명함 | 건너뛰고 기록 |
+| `git clean -f` | 임시 폴더가 아니면 건너뛰고 기록 |
+| `rsync --delete` | 대상이 프로젝트나 임시 폴더 안이면 실행, 아니면 건너뛰고 기록 |
+| 경로 목록이 없거나 깨짐 | 모든 삭제를 건너뛰고 기록 |
+| 스크립트에 `rm -r` 같은 재귀 삭제를 새로 씀 | 막음. 그 스크립트가 `mktemp`로 만든 폴더는 허용 |
+| 실행할 스크립트 안의 삭제 | 위와 같은 기준으로 검사 |
+
+- 경로 목록: `harness/hooks/protected-paths/`의 `common.txt`, `mac.txt` 또는 `linux.txt`, `company.txt`.
+  표시 3가지의 뜻은 `common.txt`에 있다.
+- `company.txt`는 빈 파일로 커밋한다. 회사 경로는 회사 컴퓨터에서 채우고 push하지 않는다.
+- 못 잡는 것: `make`, `npm run`, 컴파일된 프로그램, Python 파일 안의 삭제.
+
+테스트 결과 (2026-12-16, 이 Mac. Linux에서는 아직 돌리지 않았다)
+
+- 예전 `settings.json`의 `rm` 막기 규칙 216개를 명령 260개로 바꿔 넣었고 훅이 모두 막았다.
+- 묻기 규칙 78개는 프로젝트와 임시 폴더에서는 통과하고, 그 밖에서는 건너뛰었다.
+- 실제 Claude와 Codex에서 보호한 파일이 남았고 기록도 남았다.
+- 묻기 규칙을 남겨두면 훅이 허용한 `rm -rf build`도 실행되지 않는다.
+- `codex exec`는 훅과 별개로 `rm -f`, `rm -rf`를 스스로 거부한다. `rm -r`은 실행된다.
+
+그래서 `settings.json`에는 `rm` 묻기 규칙을 넣지 않았다. 훅이 고장 났을 때를 위해 루트와 홈 폴더를
+막는 규칙 5개만 넣었다.
 
 ## 5. 지금 홈 폴더의 내용을 옮기는 방법
 

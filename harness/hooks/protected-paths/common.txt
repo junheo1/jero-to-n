@@ -1,0 +1,15 @@
+# Protected paths on every computer. guard_rm.py reads this file.
+#   protect-all     never delete the folder or anything in it
+#   protect-folder  never delete or empty the folder; single files in it are not protected
+#   allow-inside    exception: the folder stays, anything in it may be deleted
+# The most specific line wins. `*` stands for one whole path part. A name without `/` matches
+# a folder of that name anywhere.
+protect-all     ~/.ssh
+protect-all     ~/.config
+protect-all     ~/.claude
+protect-all     ~/.codex
+protect-all     .git
+protect-folder  /
+protect-folder  /*
+protect-folder  ~
+protect-folder  ~/*
