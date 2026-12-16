@@ -1,4 +1,4 @@
 - Talk to the user in Korean.
 - Write everything else in English: code, comments, commit messages, and files like `SKILL.md`.
 - Documents for people to read, such as result reports, get two versions: English (`x.md`) and Korean (`x.ko.md`).
-- Deletes skipped by the guard hook are recorded in `~/.local/state/harness/skipped/`. Read it when the user asks what was skipped.
+- Commands skipped by the guard hooks are recorded in `~/.local/state/harness/skipped/`. Read it when the user asks what was skipped.

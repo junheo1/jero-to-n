@@ -1,0 +1,4 @@
+# My GitHub accounts, one per line. guard_git_push.py reads this file.
+# A remote whose owner is not here is treated as upstream, whatever the remote is called.
+jun-heo
+junxnpng

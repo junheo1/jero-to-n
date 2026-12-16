@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stop hook: show the user the deletes that guard_rm.py skipped since the last report."""
+"""Stop hook: show the user what the guard_* hooks skipped since the last report."""
 import json
 import os
 import re
@@ -38,7 +38,7 @@ def main():
     except OSError:
         pass
     more = [f"- and {len(new) - SHOWN} more in {STATE / (name + '.jsonl')}"] if len(new) > SHOWN else []
-    message = "\n".join([f"Deletes skipped: {len(new)}"] + new[:SHOWN] + more)
+    message = "\n".join([f"Skipped by the guards: {len(new)}"] + new[:SHOWN] + more)
     print(json.dumps({"systemMessage": message}, ensure_ascii=False))
     return 0
 

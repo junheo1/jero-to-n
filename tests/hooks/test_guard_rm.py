@@ -180,12 +180,12 @@ class FilesTest(unittest.TestCase):
             with self.subTest(name=name, text=text):
                 before = (self.lists / name).read_text()
                 (self.lists / name).write_text(text)
-                with self.assertRaises(guard.ListError):
+                with self.assertRaises(guard.ConfigError):
                     self.skips("rm -rf build")
                 self.assertEqual(self.skips("ls"), [])
                 (self.lists / name).write_text(before)
         (self.lists / "common.txt").unlink()
-        with self.assertRaises(guard.ListError):
+        with self.assertRaises(guard.ConfigError):
             self.skips("rm a")
 
 

@@ -38,7 +38,8 @@ JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 
 
 - 훅: 예전 가드를 `guard_*.py`로 새로 쓴다. 하나씩 정한다.
   - `guard_rm`: 확정하고 구현했다. 아래 참고.
-  - `guard_git_push`, `guard_secret`, `guard_secret_read`: 아직 정하지 않았다. 비밀값 훅은 Codex의
+  - `guard_git_push`: 확정하고 구현했다. 아래 참고.
+  - `guard_secret`, `guard_secret_read`: 아직 정하지 않았다. 비밀값 훅은 Codex의
     `apply_patch` 입력도 읽어야 한다.
 - 스킬: 아직 고르지 않았다.
 
@@ -72,6 +73,34 @@ JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 
 
 그래서 `settings.json`에는 `rm` 묻기 규칙을 넣지 않았다. 훅이 고장 났을 때를 위해 루트와 홈 폴더를
 막는 규칙 5개만 넣었다.
+
+### guard_git_push (확정)
+
+묻는 창을 띄우지 않는다. 막은 것은 `guard_rm`과 같은 곳에 기록하고 끝에 모아서 보여준다.
+
+| 동작 | 내 원격 (`jun-heo`, `junxnpng`) | 그 밖의 원격 (이름이 `origin`이어도) |
+|---|---|---|
+| fetch, pull | 허용 | 허용 |
+| 일반 push | 허용 (`main` 포함) | 막음 |
+| 작업 브랜치에 강제 push | 허용 | 막음 |
+| `main`, `master`, `release/*`에 강제 push | 막음 | 막음 |
+| 브랜치, 태그 삭제 | 막음. 나중에 한꺼번에 정리 | 막음 |
+| `--mirror`, `--prune` | 막음 | 막음 |
+| PR 열기 (`gh pr create`) | 허용 | 허용 |
+| `gh`로 읽기 | 허용 | 허용 |
+| PR merge, 닫기, 댓글 등 그 밖의 `gh` 변경 | 막음 | 막음 |
+
+- 내 원격인지는 원격 이름이 아니라 push 주소의 소유자로 정한다. 계정 목록은 `harness/hooks/my-accounts.txt`에 있다.
+- 주소를 알 수 없거나 계정 목록이 없으면 내 원격이 아닌 것으로 보고 막는다.
+- `bash -c`, git 별칭, 실행할 셸 스크립트 안의 push도 같은 기준으로 검사한다.
+- PR 댓글을 반영한 수정은 내 원격의 브랜치에 자동으로 push한다. 답글은 AI가 최종 보고에 글로 남긴다.
+- 못 잡는 것: `make`, `npm run`, 컴파일된 프로그램, Python 파일 안의 push.
+
+테스트 결과 (2026-12-17, 이 Mac. Linux에서는 아직 돌리지 않았다)
+
+- 예전 `settings.json`의 push와 `gh` 막기 규칙 13개를 명령으로 바꿔 넣었고 훅이 모두 막았다.
+- 실제 Claude와 Codex에서 로컬 가짜 원격으로 6개 명령을 돌렸다. 작업 브랜치 강제 push는 실행됐고,
+  upstream push, 삭제, `main` 강제 push, PR merge는 둘 다 막혔다. `gh pr create`는 둘 다 훅을 통과했다.
 
 ## 5. 지금 홈 폴더의 내용을 옮기는 방법
 

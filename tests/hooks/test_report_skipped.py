@@ -34,11 +34,11 @@ class ReportTest(unittest.TestCase):
         self.add("a", "a", "b")
         self.add("other", session="s2")
         message = self.report()
-        self.assertIn("Deletes skipped: 2", message)
+        self.assertIn("Skipped by the guards: 2", message)
         self.assertNotIn("other", message)
         self.assertIsNone(self.report())
         self.add("c")
-        self.assertIn("Deletes skipped: 1", self.report())
+        self.assertIn("Skipped by the guards: 1", self.report())
 
     def test_long_list(self):
         self.add(*range(25))

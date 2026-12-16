@@ -19,6 +19,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/guard_git_push.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
