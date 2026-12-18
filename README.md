@@ -7,7 +7,7 @@ repository on any computer and run `scripts/deploy.sh` to use it there.
 
 ## Deploy
 
-Requires `bash` and `python3`.
+Requires `bash` and `python3`. The Claude Code status line also needs `jq`.
 
 ```sh
 scripts/deploy.sh          # check the hooks and show what would change
@@ -42,6 +42,8 @@ To undo, delete the three links and rename the backups to their old names.
 | Skills | `skills/<name>/SKILL.md` |
 | Claude Code settings and hook registration | `harness/settings.json` |
 | Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
+| Claude Code output style | `harness/output-styles/brief.md` |
+| Claude Code status line | `harness/statusline/` |
 
 `claude/` and `codex/` only connect these files to the names each program reads.
 

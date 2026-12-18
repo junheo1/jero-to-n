@@ -4,10 +4,10 @@
 
 ## 1. settings.json의 구역과 순서
 
-JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 지금 `harness/settings.json`에는
-`permissions.deny` 5개와 `hooks`만 있다.
+JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다.
+아래에서 확정한 값이 `harness/settings.json`에 들어 있다.
 
-제안: 모델 → 권한 → 환경 → 화면, 알림 → 훅
+순서: 모델 → 권한 → 환경 → 화면, 알림 → 훅
 
 | 구역 | 키 |
 |---|---|
@@ -17,7 +17,116 @@ JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 
 | 화면, 알림 | `theme`, `tui`, `statusLine`, `agentPushNotifEnabled` 등 |
 | 훅 | `hooks` |
 
-정할 것: 지금 쓰는 `~/.claude/settings.json`에서 무엇을 가져올지. 특히 권한의 deny와 ask 목록.
+정할 것: 공식 문서의 항목을 구역별로 보고 정한다. 모델, 권한, 훅과 문맥, 세션과 알림과 Git과 기록, 화면과 터미널,
+스킬과 플러그인과 MCP와 로그인은 확정하고 구현했다 (2026-12-18).
+샌드박스는 회사 Ubuntu(NFS 홈, docker)에서 동작하는지 확인한 뒤에 정한다.
+
+### 모델 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `model` | `opus` |
+| `modelSettings` | `claude-opus-5-5`의 `effortLevel`을 `medium`으로 |
+| `advisorModel` | `fable` |
+| `language` | `korean`. Codex는 읽지 못하므로 `AGENTS.md`의 한국어 규칙도 남긴다 |
+| `outputStyle` | `Brief`. 직접 만든 스타일 |
+
+나머지 모델, 응답 항목은 넣지 않는다. `Brief`는 `harness/output-styles/brief.md`에 두고 내용은 아래와 같다.
+
+```markdown
+---
+name: Brief
+description: Decide small things alone, lead with the result, explain why in short
+keep-coding-instructions: true
+---
+
+- Make routine decisions yourself and go on. Ask only when the choice is the
+  user's to make: it changes the goal, or it is hard to undo.
+- Start with the result or the answer. Leave out preamble, step-by-step
+  narration and closing recaps.
+- Then say in one to three short sentences why you did it this way, when the
+  reason is not obvious. Name any decision you made for the user.
+- Always show errors, failed tests, warnings and skipped work in full.
+- Use a table to compare things. Give more detail only when asked.
+```
+
+### 권한 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `permissions.defaultMode` | `auto` |
+| `permissions.denyInsteadOfPrompting` | `true`. 허락 창이 뜰 상황이면 막고 계속 진행한다. 선택지 질문 창과 plan 모드 전환 도구는 없어진다 |
+| `permissions.deny` | `rm` 5개(이미 있음), `sudo` 2개, `pkill -f` 2개 |
+| `autoMode` | 아래 규칙. 모든 목록에 `$defaults`를 넣어 기본 규칙을 유지한다 |
+
+- 허용: `gh pr create`로 PR 열기(내 원격이 아닌 저장소도), 내 계정 원격의 작업 브랜치에 push와 강제 push
+- 요청할 때만: 이 세션이 시작하지 않은 프로세스나 컨테이너 종료, 이슈·Jira·위키·Slack에 쓰기, PR 댓글·수정·닫기
+- 항상 막음: 비밀값과 회사 비공개 파일을 외부로 전송
+
+`ask`와 `allow`를 포함한 나머지 권한 항목은 넣지 않는다. 기본 자동 검사가 훅이 허용한 작업을 막는지 시험한다.
+
+### 훅, 문맥 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `hooks` | 이미 있는 3개 |
+| `autoCompactWindow` | `300000`. 지금의 `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=30`을 대신하므로 `env`는 넣지 않는다 |
+
+나머지 훅, 자동화, 기억, 문맥 항목은 기본값을 쓴다. `skillListingBudgetFraction`과 `skillListingMaxDescChars`는
+스킬을 고른 뒤, `workflowSizeGuideline`은 작업 흐름을 정할 때 다시 본다.
+
+### 세션, 알림, Git, 기록 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `crossSessionInbound` | `"accept"` |
+| `agentPushNotifEnabled` | `true` |
+| `remoteControlAtStartup` | `true`. 휴대폰 알림은 Remote Control이 연결돼야 온다 |
+| `awaySummaryEnabled` | `false` |
+| `attribution` | `{"sessionUrl": false}`. AI 표시는 남기고 대화 주소만 뺀다 |
+| `cleanupPeriodDays` | `180` |
+| `feedbackSurveyRate` | `0` |
+
+- `worktree.bgIsolation`은 넣지 않는다 (지금의 `"none"`을 뺀다). 기본값은 git 저장소면 백그라운드 세션이
+  `.claude/worktrees/`의 worktree로 옮겨 가서 고치고, git 저장소가 아니면 그 폴더를 바로 고친다.
+  문서로만 확인했으므로 구현 뒤에 실제로 돌려 본다.
+- `autoUpdatesChannel`은 넣지 않는다 (기본 `latest`).
+- 나머지 항목은 기본값을 쓴다. `teammateMode`는 작업 흐름을 정할 때 다시 본다.
+
+### 화면, 터미널 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `theme` | `"dark-ansi"` |
+| `tui` | `"fullscreen"` |
+| `statusLine` | 지금의 명령. `statusline-command.sh`, `statusline.conf`, `ccusage-cache.sh`도 저장소로 옮긴다 |
+
+- 나머지 항목은 기본값을 쓴다. `autoContinueAtUsageLimit`은 기본이 켜짐이라 한도에 걸려도 초기화 뒤 이어서 한다.
+- 지금 파일의 `skipWorkflowUsageWarning`은 현재 문서에 없으므로 뺀다.
+
+### 스킬, 플러그인, MCP, 로그인 구역 (확정)
+
+| 키 | 값 |
+|---|---|
+| `disableClaudeAiConnectors` | `true`. claude.ai의 Gmail, Calendar, Drive 등 커넥터를 끈다. 훅은 Bash만 보므로 이 도구들을 막지 못한다 |
+
+- 스킬을 고를 때(4번) 다시 볼 것: `syncClaudeAiSkills`(claude.ai 계정의 스킬을 받을지), `skillOverrides`
+  (내장 스킬과 계정 스킬을 하나씩 끄기), `disableSkillShellExecution`(내 스킬이 `` !`명령` ``을 안 쓰면 `true`).
+- `disableBundledSkills`는 넣지 않는다. `jreview`가 내장 `code-review`, `security-review`를 쓴다.
+- 플러그인, 나머지 MCP, 로그인 항목은 넣지 않는다.
+
+### 구현하고 확인한 것 (2026-12-18)
+
+실제 Claude Code 2.1.348을 임시 폴더에서 돌렸다. 설정은 `--settings`로 넘겼다.
+
+- 모델 `opus`, auto 모드, `Brief` 스타일이 적용되고 한국어로 답한다. claude.ai 커넥터 도구가 없다.
+- `opus`가 `fable` advisor를 불러 답을 받았다.
+- 로컬 가짜 원격에서 작업 브랜치 강제 push, `gh pr create`(가짜 gh), 파일 만들기는 실행됐다.
+  upstream push, 브랜치 삭제, main 강제 push, `gh pr merge`는 훅이 막고 끝에 4건으로 보고했다.
+- 상태 줄 스크립트는 예시 입력으로 한 줄을 그렸다. jflow 부분은 뺐다.
+
+확인하지 못한 것: 사용자가 시키지 않은 강제 push를 auto 모드가 막는지, 백그라운드 세션의 worktree 동작,
+Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 
 ## 2. Codex config.toml의 공통 값
 
@@ -39,8 +148,7 @@ JSON에는 주석을 달 수 없으므로 키의 순서로 구역을 나눈다. 
 - 훅: 예전 가드를 `guard_*.py`로 새로 쓴다. 하나씩 정한다.
   - `guard_rm`: 확정하고 구현했다. 아래 참고.
   - `guard_git_push`: 확정하고 구현했다. 아래 참고.
-  - `guard_secret`, `guard_secret_read`: 아직 정하지 않았다. 비밀값 훅은 Codex의
-    `apply_patch` 입력도 읽어야 한다.
+  - `guard_secret`, `guard_secret_read`: 쓰지 않기로 했다 (2026-12-17).
 - 스킬: 아직 고르지 않았다.
 
 ### guard_rm (확정)

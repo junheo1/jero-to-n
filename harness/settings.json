@@ -1,13 +1,61 @@
 {
+  "model": "opus",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "advisorModel": "fable",
+  "language": "korean",
+  "outputStyle": "Brief",
   "permissions": {
+    "defaultMode": "auto",
+    "denyInsteadOfPrompting": true,
     "deny": [
       "Bash(rm * /)",
       "Bash(rm * ~)",
       "Bash(rm * ~/)",
       "Bash(rm * $HOME)",
-      "Bash(rm * $HOME/)"
+      "Bash(rm * $HOME/)",
+      "Bash(sudo *)",
+      "Bash(* sudo *)",
+      "Bash(pkill -f *)",
+      "Bash(pkill * -f *)"
     ]
   },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Opening a pull request with gh pr create, including on a repository that is not the user's own",
+      "Pushing or force-pushing a working branch (not main, master or a release branch) to a remote that belongs to one of the user's own GitHub accounts"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Stopping or killing processes or containers that this session did not start, locally or over ssh, including pattern kills (pkill, killall)",
+      "Creating, editing, commenting on or closing issues, Jira tickets or wiki pages, sending Slack messages, or commenting on, editing or closing PRs, unless the user asked for that action; this also covers PRs the agent opened"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Sending secrets, credentials or non-public company files outside the trusted domains listed in the environment"
+    ]
+  },
+  "autoCompactWindow": 300000,
+  "cleanupPeriodDays": 180,
+  "crossSessionInbound": "accept",
+  "attribution": {
+    "sessionUrl": false
+  },
+  "disableClaudeAiConnectors": true,
+  "theme": "dark-ansi",
+  "tui": "fullscreen",
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/statusline/statusline-command.sh\""
+  },
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true,
+  "awaySummaryEnabled": false,
+  "feedbackSurveyRate": 0,
   "hooks": {
     "PreToolUse": [
       {

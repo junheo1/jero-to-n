@@ -5,6 +5,8 @@
 !/claude/settings.json
 !/claude/hooks
 !/claude/skills
+!/claude/output-styles
+!/claude/statusline
 
 /codex/*
 !/codex/AGENTS.md

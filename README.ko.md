@@ -7,7 +7,7 @@ Claude Code와 Codex가 함께 쓰는 전역 지침, 스킬, 훅 한 벌이다. 
 
 ## 배포
 
-`bash`와 `python3`가 필요하다.
+`bash`와 `python3`가 필요하다. Claude Code의 상태 줄에는 `jq`도 필요하다.
 
 ```sh
 scripts/deploy.sh          # 훅을 검사하고 무엇이 바뀔지 보여 준다
@@ -42,6 +42,8 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 | 스킬 | `skills/<이름>/SKILL.md` |
 | Claude Code 설정과 훅 등록 | `harness/settings.json` |
 | 훅 | `harness/hooks/`. 먼저 `harness/hooks-guideline.md`를 읽는다 |
+| Claude Code 출력 스타일 | `harness/output-styles/brief.md` |
+| Claude Code 상태 줄 | `harness/statusline/` |
 
 `claude/`와 `codex/`는 이 파일들을 각 프로그램이 읽는 이름으로 연결할 뿐이다.
 

@@ -31,7 +31,7 @@ class DeployTest(unittest.TestCase):
             (shutil.copytree if source.is_dir() else shutil.copy)(source, self.repo / name)
         (self.repo / "tests/hooks").mkdir(parents=True)
         for name in ("claude/CLAUDE.md", "claude/settings.json", "claude/hooks", "claude/skills",
-                     "codex/AGENTS.md", "codex/hooks"):
+                     "claude/output-styles", "claude/statusline", "codex/AGENTS.md", "codex/hooks"):
             path = self.repo / name
             path.parent.mkdir(exist_ok=True)
             path.symlink_to(os.readlink(REPO / name))
