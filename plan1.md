@@ -128,14 +128,35 @@ keep-coding-instructions: true
 확인하지 못한 것: 사용자가 시키지 않은 강제 push를 auto 모드가 막는지, 백그라운드 세션의 worktree 동작,
 Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 
-## 2. Codex config.toml의 공통 값
+## 2. Codex config.toml의 공통 값 (확정하고 구현, 2026-12-18)
 
-`config.toml`에는 Codex가 프로젝트 신뢰 기록, 플러그인, 훅 승인 등을 스스로 적으므로 커밋하지 않는다.
+`config.toml`에는 Codex가 프로젝트 신뢰 기록, 플러그인 등을 스스로 적으므로 커밋하지 않는다. 직접 정한 값만
+`harness/codex.toml`에 적고, `deploy.sh`가 `scripts/merge_codex_config.py`로 그 값만 `codex/config.toml`에 넣는다.
 
-제안: 직접 정한 값만 `harness/codex.toml`에 적고, `deploy.sh`가 그 값만 `~/.codex/config.toml`에 넣는다.
-후보는 `model`, `model_reasoning_effort`, `approval_policy`, `sandbox_mode`이다.
+| Claude에 넣은 것 | Codex 값 |
+|---|---|
+| effort `medium` | `model_reasoning_effort = "medium"` |
+| `autoCompactWindow` | `model_auto_compact_token_limit = 300000` |
+| auto 모드 | `sandbox_mode = "workspace-write"`, `approval_policy = "on-request"`, `approvals_reviewer = "auto_review"` |
+| claude.ai 커넥터 끄기 | `[features] apps = false` |
+| 알림 | `[tui] notifications = true` |
 
-정할 것: `notify`를 넣을지 (이 컴퓨터의 경로가 들어 있는지 확인 필요), 명령 금지 규칙(`rules/*.rules`)을 쓸지.
+- `model`은 넣지 않는다. 지금 값 `gpt-6.1-sol`은 이 계정에서 "지원하지 않는 모델"로 거절됐다. 계정마다 쓸 수
+  있는 모델이 다르므로 Codex의 기본값에 맡긴다.
+- 넣지 않는 것: `sudo`와 `pkill -f` 금지 규칙(`rules` 파일), `auto_review.policy`(기본 정책 전체를 바꾼다),
+  `notify`(이 컴퓨터의 경로가 들어 있다), `Brief` 말투(써 보고 거슬리면 `AGENTS.md`로 옮긴다).
+- Codex에 대응이 없는 것: advisor, `language`, 커밋 문구, 기록 보관 일수, Remote Control과 휴대폰 알림.
+
+확인한 것 (실제 Codex 0.164.0, 임시 폴더, 값은 `-c`로 전달):
+
+- `--strict-config`에서 모든 값이 받아들여졌다.
+- 작업 폴더 밖에 쓰기와 네트워크는 샌드박스가 막는다. Codex가 밖에서 실행하겠다고 요청하면 검토 에이전트가
+  사람 없이 승인했다 (`touch`, `curl -sI https://example.com`).
+- 훅은 전과 같이 upstream push, 브랜치 삭제, main 강제 push, `gh pr merge`를 막았다.
+- 샌드박스의 기본 쓰기 가능 폴더는 작업 폴더, `/tmp`, `$TMPDIR`이다.
+
+확인하지 못한 것: 검토 에이전트가 무엇을 거절하는지, 실제 GitHub로의 push(네트워크가 필요해 검토를 거친다),
+대화형 화면에서의 동작, Ubuntu의 NFS와 docker.
 
 ## 3. harness/에 더 담을 것
 

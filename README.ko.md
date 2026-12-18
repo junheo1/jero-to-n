@@ -22,7 +22,9 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 | `~/.codex` | `codex/` |
 | `~/.agents/skills` | `skills/` |
 
-`harness/settings.json`의 훅으로 `codex/hooks.json`도 만든다.
+`harness/settings.json`의 훅으로 `codex/hooks.json`도 만들고, `harness/codex.toml`의 값을
+`codex/config.toml`에 넣는다. 그 파일의 나머지는 Codex가 스스로 적으므로 커밋하지 않고, 다른 내용은
+그대로 둔다.
 
 적용하기 전에 알아 둘 것:
 
@@ -41,6 +43,7 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 | 전역 지침 | `AGENTS.md` |
 | 스킬 | `skills/<이름>/SKILL.md` |
 | Claude Code 설정과 훅 등록 | `harness/settings.json` |
+| Codex 설정 | `harness/codex.toml`. 고친 뒤 `scripts/deploy.sh --apply`를 실행한다 |
 | 훅 | `harness/hooks/`. 먼저 `harness/hooks-guideline.md`를 읽는다 |
 | Claude Code 출력 스타일 | `harness/output-styles/brief.md` |
 | Claude Code 상태 줄 | `harness/statusline/` |
@@ -60,5 +63,5 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 ## 시험
 
 ```sh
-python3 -m unittest tests/test_deploy.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py
 ```

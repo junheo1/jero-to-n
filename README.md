@@ -22,7 +22,9 @@ scripts/deploy.sh --apply  # do it
 | `~/.codex` | `codex/` |
 | `~/.agents/skills` | `skills/` |
 
-It also generates `codex/hooks.json` from the hooks in `harness/settings.json`.
+It also generates `codex/hooks.json` from the hooks in `harness/settings.json`, and puts the values
+of `harness/codex.toml` into `codex/config.toml`. Codex writes the rest of that file itself, so it
+is not committed and other entries in it are left as they are.
 
 Before you apply:
 
@@ -41,6 +43,7 @@ To undo, delete the three links and rename the backups to their old names.
 | Global instructions | `AGENTS.md` |
 | Skills | `skills/<name>/SKILL.md` |
 | Claude Code settings and hook registration | `harness/settings.json` |
+| Codex settings | `harness/codex.toml`, then run `scripts/deploy.sh --apply` |
 | Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
 | Claude Code output style | `harness/output-styles/brief.md` |
 | Claude Code status line | `harness/statusline/` |
@@ -60,5 +63,5 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py
 ```

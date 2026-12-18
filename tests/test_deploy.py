@@ -105,6 +105,28 @@ class DeployTest(unittest.TestCase):
         self.assertNotIn("backup ", run.stdout)
         self.assertEqual(self.home_names(), before)
 
+    def test_codex_config_gets_our_values_and_keeps_the_rest(self):
+        (self.repo / "harness/codex.toml").write_text('model = "new"\n\n[tui]\nnotifications = true\n')
+        config = self.repo / "codex/config.toml"
+        config.write_text('model = "old"\n\n[projects."/x"]\ntrust_level = "trusted"\n')
+        run = self.deploy()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("merge ", run.stdout)
+        self.assertIn('model = "old"', config.read_text())
+        run = self.deploy("--apply")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual((self.home / ".codex/config.toml").read_text(), (
+            'model = "new"\n\n[projects."/x"]\ntrust_level = "trusted"\n\n[tui]\nnotifications = true\n'))
+
+    def test_codex_config_that_cannot_be_merged_stops_the_deploy(self):
+        (self.repo / "harness/codex.toml").write_text("[tui]\nnotifications = true\n")
+        (self.repo / "codex/config.toml").write_text("tui.notifications = false\n")
+        run = self.deploy("--apply")
+        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        self.assertIn("outside [tui]", run.stderr)
+        self.assertEqual(self.home_names(), [])
+        self.assertEqual((self.repo / "codex/config.toml").read_text(), "tui.notifications = false\n")
+
     def test_unknown_argument(self):
         self.assertEqual(self.deploy("--aply").returncode, 2)
         self.assertEqual(self.home_names(), [])

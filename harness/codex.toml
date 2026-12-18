@@ -1,0 +1,19 @@
+# Values that scripts/deploy.sh puts into ~/.codex/config.toml. Codex writes the rest of that file
+# itself. Only [table] headers and one-line `key = value` are allowed here.
+
+# No `model`: the models an account can use differ, so Codex picks its default.
+model_reasoning_effort = "medium"
+model_auto_compact_token_limit = 300000
+
+# Work freely inside the project folder; a reviewer agent decides on anything outside it, so no
+# approval prompt waits for a person.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+
+[features]
+# ChatGPT connectors, off like the claude.ai connectors in settings.json.
+apps = false
+
+[tui]
+notifications = true
