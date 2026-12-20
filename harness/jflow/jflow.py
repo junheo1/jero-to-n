@@ -362,6 +362,9 @@ def status(args):
         print(f"  commit: {commit or '-'}  verify: {verified['status'] if verified else '-'}")
         missing = receipts(own, commit)
         print("  missing receipts: " + (", ".join(missing) if missing else "none"))
+        opened = last(own, "pr.opened")
+        if opened:
+            print(f"  pr: {opened.get('url')}" + ("" if opened.get("commit") == commit else "  (of an older commit)"))
     if bad:
         print(f"{bad} ledger line(s) could not be read")
     return 0

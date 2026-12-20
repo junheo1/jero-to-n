@@ -479,7 +479,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 1 (만듦) | `jflow` 스크립트의 `clone`, `submit`, `status` | 임시 git 저장소로 자동 테스트 |
   | 2 (만듦) | `check-exit`와 push 훅 연결, 표시 파일 | 자동 테스트 |
   | 3 (만듦) | 역할 카드 4장(chief, plan, work, review), 흐름 카드 `code.md`, 정책 파일, 배포 스크립트에 설치 추가 | 테스트 홈에서 연습용 저장소로 실제 실행. 출구 `none` |
-  | 4 | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |
+  | 4 (만듦) | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |
   | 5 | test 단계: `jflow-test` 카드, 플랜 세 절, test와 work 동시 실행 | 실제 실행 |
   | 6 | 한도와 질문: 멈춤 감지, 플랜으로 돌려보내기, 질문 분류, 단계 생략 | 일부러 실패하는 과제로 실제 실행 |
   | 7 | PR 이후: CI 고리, `feedback`, `rebase` | CI가 있는 연습용 저장소 |
@@ -506,6 +506,23 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   `review-plan-<round>.md`, `review-work-<round>.md`로 카드에 못박았다.
 - 이 실행으로 확인하지 못한 것: 수정 요청이 나오는 라운드, 세션을 깨우는 경로, 멈춤 감지와 다시 시작,
   질문, pause/resume/cancel, handoff. 6단계에서 일부러 실패하는 과제로 확인한다.
+
+### 4단계에서 정해진 세부 (2026-12-20)
+
+- 출구를 말하지 않고 등록하면 fork가 있을 때 `pr`, 없을 때 `none`이다. PR은 upstream이 있으면 upstream에,
+  없으면 fork 자신에게 base 브랜치로 연다. PR을 열기 전에 다시 묻지 않으므로 chief가 등록할 때 어디에
+  열리는지 말한다.
+- chief는 `pr.opened`를 읽은 뒤 `gh pr view`로 PR이 열려 있고 head가 승인된 커밋인지 확인한다.
+- PR을 연 뒤에도 일은 닫지 않고 "PR 열림"으로 둔다. 사용자가 상태를 물을 때 PR이 머지됐거나 닫혔으면
+  `job.closed{reason: merged | pr closed}`를 적는다.
+- push나 PR 열기가 막히면 work는 다른 방법을 쓰지 않고 `exit.failed{detail}`을 적는다. chief가 원인을 보고
+  한 번 더 깨우거나 일을 멈춘다.
+- `jflow status`에 PR 주소 줄이 생겼다. PR이 예전 커밋의 것이면 그렇게 표시한다.
+- 실제 실행 한 번(테스트 홈, 내 계정의 비공개 연습용 저장소): 5분, 리뷰는 두 단계 모두 1라운드 승인,
+  작업 리뷰 승인 뒤 work 세션을 깨우는 경로가 처음 돌았고(같은 세션으로 이어짐), push와 PR 열기가 훅을
+  지나 실제 PR이 열렸다. PR의 head는 승인된 커밋과 같았다.
+- 확인하지 못한 것: fork와 upstream이 다른 저장소인 경로, 영수증이 빠진 push를 실제 세션에서 훅이
+  건너뛰는 것(훅 프로세스 단위로는 2단계에서 확인함), `exit.failed` 경로.
 
 ### 정하지 않은 것
 

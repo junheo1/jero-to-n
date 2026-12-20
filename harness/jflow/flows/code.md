@@ -3,7 +3,7 @@ name: code
 steps: plan, plan-review, work, work-review, exit
 workspace: clone
 pin: commit
-exits: none
+exits: none, pr
 types: feature, fix, refactor, perf
 ---
 

@@ -251,6 +251,14 @@ class StatusTest(JflowTest):
         self.assertIn("missing receipts: none", text)
         self.assertIn("plan-review: 2 round(s): changes, approve", text)
         self.assertIn("2 ledger line(s) could not be read", text)
+        self.assertNotIn("pr:", text)
+
+        self.add("pr.opened", by="work", url="https://example.invalid/pr/1", commit=commit)
+        text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
+        self.assertIn("  pr: https://example.invalid/pr/1\n", text)
+        self.add("pr.opened", by="work", url="https://example.invalid/pr/1", commit="0" * 40)
+        text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
+        self.assertIn("pr: https://example.invalid/pr/1  (of an older commit)", text)
 
     def test_approval_of_another_commit_or_an_older_plan_does_not_count(self):
         repo = self.clone()

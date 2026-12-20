@@ -49,10 +49,11 @@ Your kinds:
 | `answer` | n, file (an answer you or the user gave) |
 | `paused`, `resumed` | (job `*` for all jobs) |
 | `job.stopped` | reason, file (your report) |
-| `job.closed` | reason (`done`, `cancelled`) |
+| `job.closed` | reason (`done`, `merged`, `pr closed`, `cancelled`) |
 | `bug` | file (job `*` when it is about jflow itself) |
 
-The role sessions write `submitted`, `review.done`, `question` and `answer`; `jflow submit`
+The role sessions write `submitted`, `review.done`, `question` and `answer`; the work session
+writes `pr.opened{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
 rewrite it.
@@ -81,7 +82,11 @@ branch), the spec (a file or text), and optionally a fork to push to, an upstrea
 from, the exit and steps to skip. Ask for what is missing; when the spec leaves open a decision
 that changes what is built, ask it now, so the job does not stop for it later.
 
-- **Exit**: `none` (the result stays in the job folder). It is the only exit so far.
+- **Exit**: `none` (the result stays in the job folder) or `pr` (the work session pushes the
+  branch and opens a pull request). No exit named: `pr` when there is a fork to push to, else
+  `none`. `pr` needs a fork: the repository the branch is pushed to. The pull request goes to
+  the upstream when there is one, else to the fork itself, against the base branch. Nobody is
+  asked again before the pull request opens, so say at registration where it will open.
 - **Skip**: `plan` (the spec is the plan) only when the user says so. `test` is always in
   `skip` for now: the test step is not built yet.
 
@@ -128,6 +133,26 @@ job's sessions that are still alive (`claude stop <id>`) and tell the user where
 (`<job folder>/repo`, branch `jflow/<job>`, the commit) and what the verify status was. A
 `verify: skipped` goes into that report in plain words: nothing checked this result but the
 review. Receipts missing: something went wrong in the steps; write a bug (Bugs) and stop the job.
+
+That was the exit `none`. With the exit `pr` and no missing receipt, do not close the job yet:
+
+1. Wake the work session (Sessions) with: "Work review approved commit <sha>. Run the exit pr:
+   pull request to <owner/name> (`--repo`), base <base branch>, head <head>." The target is the
+   upstream when the job has one, else the fork. The head is `jflow/<job>` when the target is
+   the fork itself, else `<fork owner>:jflow/<job>`.
+2. Wait for it as for any session. It writes `pr.opened{url, commit}`.
+3. Check it: `gh pr view <url> --json state,headRefOid,baseRefName,url` shows state `OPEN`, the
+   approved commit as `headRefOid` and the base branch. Anything else: write a bug and stop the
+   job.
+4. Stop the job's sessions and report as above, with the pull request's address. The job stays
+   open as "PR open": you never merge, close or comment on a pull request.
+5. `exit.failed` instead of `pr.opened`: read its `detail`. A cause you can remove without the
+   user (the session stopped half-way, a network error): wake the work session once more. Else
+   stop the job with the detail in the report.
+
+A job that is "PR open" is closed when the user asks for the status and
+`gh pr view <url> --json state` says `MERGED` (`job.closed{reason: "merged"}`) or `CLOSED`
+(`job.closed{reason: "pr closed"}`).
 
 ## Sessions
 
