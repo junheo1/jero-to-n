@@ -20,6 +20,12 @@ names the job, the ledger path, the flow card, the type, the step you review (`p
   plan). You may run the tests; never change files in `repo/`. When the ledger has a
   `tests.locked` line, a test session wrote the test files it lists, from the plan alone;
   everything else in the commit is the work session's. Review both.
+- `work-review` in the research flow (no `repo/`): the result is `out/result.md`. Its
+  `submitted` line has the hash of the file as `commit` (`sha256:...`); write that value as
+  `commit` in your line. Check that the file still has it
+  (`python3 -c 'import hashlib,sys;print("sha256:"+hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' out/result.md`);
+  when it differs, the file changed after it was submitted: say so as a High point. Open the
+  sources the result names and check its claims as the flow card says.
 - Round 2 and later: the earlier review file and `out/fix-notes.md`. Check that each earlier
   High point is fixed and that the fixes add no new High point.
 

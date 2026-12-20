@@ -38,7 +38,7 @@ class CardsTest(unittest.TestCase):
         script = (JFLOW / "jflow.py").read_text(encoding="utf-8")
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
         for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
-                     "tests.locked", "test.skipped", "plan.returned", "job.stopped"):
+                     "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported"):
             with self.subTest(kind):
                 self.assertIn(f'"{kind}"', script)
                 self.assertIn(kind, chief)
@@ -53,6 +53,15 @@ class CardsTest(unittest.TestCase):
             self.assertIn(f"\n## {section}\n", body)
         for kind in fields["types"].split(", ")[1:]:
             self.assertGreaterEqual(body.count(f"\n`{kind}`:"), 3, kind)
+
+    def test_research_flow_card(self):
+        fields, body = front_matter(JFLOW / "flows/research.md")
+        self.assertEqual((fields["name"], fields["pin"], fields["exits"]), ("research", "hash", "none, file"))
+        self.assertNotIn("test", fields["steps"])
+        for section in ("plan", "work", "review", "report"):
+            self.assertIn(f"\n## {section}\n", body)
+        for kind in fields["types"].split(", "):
+            self.assertEqual(body.count(f"\n`{kind}`:"), 3, kind)
 
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))

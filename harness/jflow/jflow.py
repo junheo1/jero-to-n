@@ -7,6 +7,12 @@
       .git/jflow.json (job, ledger, branch, base), a .claude/settings.json in the job folder that lets
       background sessions edit this copy, and prints one JSON line. Refuses a folder that
       exists; when git fails (a fork that cannot be fetched), the half-made folder stays for a look.
+  jflow open JOB --work-root DIR --ledger FILE
+      A job without a repository (the research flow): make <work-root>/<JOB>/out and the marker
+      <work-root>/<JOB>/jflow.json. Its result is the one file out/result.md, pinned by its hash.
+  jflow export DEST [--replace]
+      The exit `file` of such a job: copy out/result.md to DEST when the ledger holds every receipt
+      for the file as it is now. Appends `exported`.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
   jflow submit [--cmd CMD] [--timeout SECONDS]
@@ -160,7 +166,58 @@ def find_job():
         out = os.path.join(os.path.dirname(top), "out")
         os.makedirs(out, exist_ok=True)
         return top, out, marker
-    die("no jflow working copy here (run it in the job folder or in its repo)")
+    try:  # a job without a repository: the marker lies in the job folder
+        with open(MARKER, encoding="utf-8") as handle:
+            marker = json.load(handle)
+        os.makedirs("out", exist_ok=True)
+        return os.getcwd(), os.path.abspath("out"), marker
+    except (OSError, ValueError):
+        die("no jflow job here (run it in the job folder or in its repo)")
+
+
+def pin(folder, marker):
+    """The hash that stands for the result file of a job without a repository, or None."""
+    try:
+        with open(os.path.join(folder, marker["result"]), "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    return "sha256:" + hashlib.sha256(data).hexdigest() if data.strip() else None
+
+
+def open_job(args):
+    folder = os.path.join(os.path.abspath(os.path.expanduser(args.work_root)), args.job)
+    if os.path.lexists(os.path.join(folder, MARKER)) or os.path.lexists(os.path.join(folder, "repo")):
+        die(f"{folder} holds a job already")
+    os.makedirs(os.path.join(folder, "out"), exist_ok=True)
+    marker = {"job": args.job, "ledger": os.path.abspath(os.path.expanduser(args.ledger)),
+              "result": "out/result.md"}
+    with open(os.path.join(folder, MARKER), "w", encoding="utf-8") as handle:
+        json.dump(marker, handle)
+    print(json.dumps({**marker, "folder": folder}))
+    return 0
+
+
+def export(args):
+    folder, _, marker = find_job()
+    lines = job_lines(marker)
+    commit = pin(folder, marker) if "result" in marker else die("export is for a job without a repository")
+    missing = receipts(lines, commit)
+    if "file" not in ((last(lines, "job.added") or {}).get("exit") or []):
+        missing.append("exit 'file' registered for this job")
+    dest = os.path.abspath(os.path.expanduser(args.dest))
+    if os.path.lexists(dest) and not args.replace:
+        missing.append(f"a free destination ({dest} exists; --replace overwrites it)")
+    if missing:
+        print(f"jflow: job {marker['job']} may not leave yet; the result lacks: " + ", ".join(missing),
+              file=sys.stderr)
+        return 1
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(os.path.join(folder, marker["result"]), "rb") as source, open(dest, "wb") as target:
+        target.write(source.read())
+    append(marker["ledger"], "work", marker["job"], "exported", dest=dest, commit=commit)
+    print(f"exported to {dest}")
+    return 0
 
 
 # --- clone ----------------------------------------------------------------------------------------
@@ -298,13 +355,17 @@ def submit(args):
     if len(failures(lines)) >= LIMIT:
         die(f"submit is closed after {LIMIT} failures in a row; the chief decides what happens next", 3)
     lock = last(lines, "tests.locked")
-    if not lock and "test" not in skipped_steps(lines):
-        die("the test session has not recorded its tests yet; end your turn and wait for the chief", 4)
-    problem = basic_checks(repo, marker, lock)
+    if "result" in marker:  # no repository: the result file must be there; its hash is the pin
+        lock, commit = None, pin(repo, marker)
+        problem = None if commit else ("result file", f"{marker['result']} is missing or empty")
+    else:
+        if not lock and "test" not in skipped_steps(lines):
+            die("the test session has not recorded its tests yet; end your turn and wait for the chief", 4)
+        problem = basic_checks(repo, marker, lock)
+        commit = None if problem else git(repo, "rev-parse", "HEAD")
     if problem:
         return fail(marker, out, lines, *problem)
     cmd = lock["cmd"] if lock else args.cmd
-    commit = git(repo, "rev-parse", "HEAD")
     status, log = "skipped", None
     if cmd:
         passed, log = run_verify(cmd, repo, out, args.timeout)
@@ -402,6 +463,15 @@ def main(argv=None):
     p.add_argument("--fork")
     p.add_argument("--upstream")
     p.set_defaults(run=clone)
+    p = commands.add_parser("open", help="make a job folder without a repository")
+    p.add_argument("job")
+    p.add_argument("--work-root", required=True)
+    p.add_argument("--ledger", required=True)
+    p.set_defaults(run=open_job)
+    p = commands.add_parser("export", help="the exit file")
+    p.add_argument("dest")
+    p.add_argument("--replace", action="store_true")
+    p.set_defaults(run=export)
     p = commands.add_parser("submit", help="the submit gate")
     p.add_argument("--step", choices=("work", "test"), default="work")
     p.add_argument("--cmd")

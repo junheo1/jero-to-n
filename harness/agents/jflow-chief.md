@@ -66,7 +66,7 @@ Your kinds:
 The role sessions write `submitted`, `review.done`, `question` and `answer`; the plan session
 writes `plan.kept{file}` when it is sent work back and finds the plan right; the work session
 writes `waiting{step: "work", reason: "tests"}`, and `pr.opened{url, commit}`,
-`pr.updated{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow submit`
+`pr.updated{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow export` writes `exported`; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
 rewrite it. Append one line per command with its values written out; never build ledger lines
@@ -90,12 +90,18 @@ another chief took over: do nothing more and tell the user.
 
 ## Register a job
 
-The user gives: a job name (short, `[a-z0-9-]`), the flow (`code`), the type (one of the flow
+The user gives: a job name (short, `[a-z0-9-]`), the flow (`code` or `research`), the type (one of the flow
 card's `types`), the repository (a name in `repos.json`, or a path or URL with its base
 branch), the spec (a file or text), and optionally a fork to push to, an upstream to start
 from, the exit and steps to skip. Ask for what is missing; when the spec leaves open a decision
 that changes what is built, ask it now, so the job does not stop for it later.
 
+- **The research flow** has no repository, no test step and no pull request. Its job folder
+  is made with `python3 "<cfg>/jflow/jflow.py" open <job> --work-root <work_root> --ledger <home>/ledger.jsonl`
+  in place of `clone`; `job.added` has no source, base, fork or upstream. Its result is the
+  one file `out/result.md`; where the cards say "commit", read the hash of that file
+  (`sha256:...`, the `commit` field of its `submitted` line). Exits: `none`, or `file` with the
+  path the result is copied to, which the user names at registration.
 - **Exit**: `none` (the result stays in the job folder) or `pr` (the work session pushes the
   branch and opens a pull request). No exit named: `pr` when there is a fork to push to, else
   `none`. `pr` needs a fork: the repository the branch is pushed to. The pull request goes to
@@ -190,6 +196,12 @@ job's sessions that are still alive (`claude stop <id>`) and tell the user where
 (`<job folder>/repo`, branch `jflow/<job>`, the commit) and what the verify status was. A
 `verify: skipped` goes into that report in plain words: nothing checked this result but the
 review. Receipts missing: something went wrong in the steps; write a bug (Bugs) and stop the job.
+
+With the exit `file` and no missing receipt: wake the work session with "Work review approved
+the result. Run the exit file: export to <path>." It runs `jflow export`, which checks the
+receipts again and appends `exported{dest, commit}`. Then close the job as above and name the
+exported file in the report. It refuses: read why; a result changed after its review goes
+through submit and the work review again.
 
 That was the exit `none`. With the exit `pr` and no missing receipt, do not close the job yet:
 

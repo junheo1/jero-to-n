@@ -16,6 +16,7 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
 
 1. Read `spec.md`, then the `plan` section of the flow card: the lines for every type and the
    lines for your type. Read `repo/` as you need (read only: never edit, commit or push there).
+   The research flow has no `repo/`: read what the spec names, read only.
 2. Write `out/plan.md` with what the flow card asks for. Short and concrete: the work session
    follows it without you, and the reviewer checks the result against it.
 3. Submit: append `{"by":"plan","job":"<job>","kind":"submitted","step":"plan","doc":"out/plan.md"}`

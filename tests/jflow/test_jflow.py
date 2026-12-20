@@ -1,4 +1,5 @@
 """Tests for harness/jflow/jflow.py. Every repository is a throwaway one in a temporary folder."""
+import hashlib
 import json
 import os
 import subprocess
@@ -168,7 +169,7 @@ class SubmitTest(JflowTest):
     def test_outside_a_working_copy(self):
         result = self.jflow("submit", cwd=self.source)
         self.assertEqual(result.returncode, 2)
-        self.assertIn("no jflow working copy", result.stderr)
+        self.assertIn("no jflow job here", result.stderr)
 
 
 class TestStepTest(JflowTest):
@@ -349,6 +350,71 @@ class CheckExitTest(JflowTest):
         result = self.check(cwd=self.source)
         self.assertEqual(result.returncode, 0)
         self.assertIn("nothing to check", result.stdout)
+
+
+class ResearchTest(JflowTest):
+    """A job without a repository: one result file, pinned by its hash."""
+
+    def setUp(self):
+        super().setUp()
+        result = self.jflow("open", "r1", "--work-root", str(self.work_root), "--ledger", str(self.ledger))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.folder = self.work_root / "r1"
+        self.add("job.added", job="r1", exit=["file"], skip=[])
+        self.dest = self.tmp / "published/answer.md"
+
+    def approve(self, pin):
+        self.add("submitted", job="r1", by="plan", step="plan")
+        self.add("review.done", job="r1", by="review", step="plan-review", round=1, verdict="approve")
+        self.add("review.done", job="r1", by="review", step="work-review", round=1, verdict="approve", commit=pin)
+
+    def test_open_refuses_a_second_job_in_the_folder(self):
+        self.assertTrue((self.folder / "out").is_dir())
+        again = self.jflow("open", "r1", "--work-root", str(self.work_root), "--ledger", str(self.ledger))
+        self.assertEqual(again.returncode, 2)
+
+    def test_submit_needs_the_result_file_and_pins_its_hash(self):
+        self.assertEqual(self.jflow("submit", cwd=self.folder).returncode, 1)
+        self.assertEqual(self.lines("submit.failed")[-1]["check"], "result file")
+        (self.folder / "out/result.md").write_text("# Answer\n")
+        self.assertEqual(self.jflow("submit", cwd=self.folder).returncode, 0)
+        pin = "sha256:" + hashlib.sha256(b"# Answer\n").hexdigest()
+        self.assertEqual(self.lines("submitted")[-1]["commit"], pin)
+        self.assertEqual(self.lines("verified")[-1]["status"], "skipped")
+        self.assertEqual(self.jflow("submit", "--cmd", "grep -q Answer out/result.md", cwd=self.folder).returncode, 0)
+        self.assertEqual(self.lines("verified")[-1]["status"], "pass")
+        self.assertEqual(self.jflow("submit", "--cmd", "grep -q Nothing out/result.md", cwd=self.folder).returncode, 1)
+
+    def test_export_copies_only_an_approved_file(self):
+        (self.folder / "out/result.md").write_text("# Answer\n")
+        self.jflow("submit", cwd=self.folder)
+        pin = self.lines("submitted")[-1]["commit"]
+        refused = self.jflow("export", str(self.dest), cwd=self.folder)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("plan approval, work review approval", refused.stderr)
+        self.approve(pin)
+        self.assertEqual(self.jflow("export", str(self.dest), cwd=self.folder).returncode, 0)
+        self.assertEqual(self.dest.read_text(), "# Answer\n")
+        self.assertEqual(self.lines("exported")[-1]["commit"], pin)
+        self.assertIn("missing receipts: none", self.jflow("status", "r1", "--ledger", str(self.ledger)).stdout)
+
+        # A file changed after the review has no receipts, and an existing destination is kept.
+        (self.folder / "out/result.md").write_text("# Another answer\n")
+        changed = self.jflow("export", str(self.dest), "--replace", cwd=self.folder)
+        self.assertEqual(changed.returncode, 1)
+        self.assertIn("verified record, work review approval", changed.stderr)
+        (self.folder / "out/result.md").write_text("# Answer\n")
+        self.assertIn("exists", self.jflow("export", str(self.dest), cwd=self.folder).stderr)
+        self.assertEqual(self.jflow("export", str(self.dest), "--replace", cwd=self.folder).returncode, 0)
+
+    def test_export_needs_the_exit_file_and_a_job_without_a_repository(self):
+        (self.folder / "out/result.md").write_text("# Answer\n")
+        self.jflow("submit", cwd=self.folder)
+        self.approve(self.lines("submitted")[-1]["commit"])
+        self.add("job.added", job="r1", exit=["none"], skip=[])
+        self.assertIn("exit 'file' registered", self.jflow("export", str(self.dest), cwd=self.folder).stderr)
+        repo = self.clone()
+        self.assertEqual(self.jflow("export", str(self.dest), cwd=repo).returncode, 2)
 
 
 if __name__ == "__main__":
