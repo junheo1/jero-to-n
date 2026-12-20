@@ -1,13 +1,19 @@
 {
-  "about": "jflow policy. Read by the jflow-chief session before it starts a session. A policy.json in chief's own folder replaces this file. roles: model and effort of each role session. work_root: where the job folders are made (~ is the home folder). max_live_sessions: live role sessions per model at one time (a model not listed: 1). stall_minutes: a session busy this long with no new ledger line and no changed file in its job folder is restarted. max_review_rounds: review rounds of one step; when the last one still asks for changes the job stops. max_restarts: restarts of one step; when one more would be needed the job stops. ci_wait_minutes: how long chief waits for the checks of a pull request. max_ci_fixes: fixes of failed checks per job; when one more would be needed the job stops. max_branch_length: the longest branch name jflow/<job> may have, because some hosts refuse a longer one at the push (0: no limit).",
+  "about": "jflow policy. Read by the jflow-chief session before it starts a session. A policy.json in chief's own folder replaces this file. roles: model and effort of each role session (Claude Code). codex: the same for a job with the engine codex; no model: the Codex default. work_root: where the job folders are made (~ is the home folder). max_live_sessions: live role sessions per model at one time (a model not listed: 1; Codex sessions count as the model codex). stall_minutes: a session busy this long with no new ledger line and no changed file in its job folder is restarted. max_review_rounds: review rounds of one step; when the last one still asks for changes the job stops. max_restarts: restarts of one step; when one more would be needed the job stops. ci_wait_minutes: how long chief waits for the checks of a pull request. max_ci_fixes: fixes of failed checks per job; when one more would be needed the job stops. max_branch_length: the longest branch name jflow/<job> may have, because some hosts refuse a longer one at the push (0: no limit).",
   "roles": {
     "plan": {"model": "fable", "effort": "medium"},
     "test": {"model": "opus", "effort": "medium"},
     "work": {"model": "opus", "effort": "medium"},
     "review": {"model": "fable", "effort": "medium"}
   },
+  "codex": {
+    "plan": {"effort": "medium"},
+    "test": {"effort": "medium"},
+    "work": {"effort": "medium"},
+    "review": {"effort": "medium"}
+  },
   "work_root": "~/jflow-work",
-  "max_live_sessions": {"opus": 10, "sonnet": 3, "haiku": 3, "fable": 5},
+  "max_live_sessions": {"opus": 10, "sonnet": 3, "haiku": 3, "fable": 5, "codex": 3},
   "stall_minutes": 30,
   "max_review_rounds": 4,
   "max_restarts": 2,

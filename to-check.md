@@ -46,6 +46,8 @@
 | X2 | `codex exec resume`으로 수정 라운드를 여러 번 이어 갈 수 있는가 | 같은 thread를 세 번 이상 이어 감 | plan, work 역할을 Codex로 열 수 있는지 |
 | X3 | 긴 작업과 사용량 한도에서의 동작 | 한도에 닿는 작업을 돌려 출력 확인 | chief 카드의 Codex 절 |
 | X4 | Codex의 리뷰 세션을 읽기 전용으로 좁힐 수 있는가 | 문서상 하위 에이전트는 부모의 샌드박스를 물려받음. `codex exec`에 `-s read-only`를 주고 ledger 쓰기가 되는지 확인 | Codex 리뷰어의 격리 방법 |
+| X5 | chief 카드의 Codex 명령이 그대로 되는가: `--json` 첫 줄의 `thread.started`와 `thread_id`, `resume` 앞에 준 `-p`와 `--add-dir`가 resume에도 적용되는가, `--add-dir`로 ledger 쓰기가 샌드박스를 지나는가, 백그라운드 세션에 `CLAUDE_CONFIG_DIR`가 전해지는가 | 시험용 `CODEX_HOME`에 로그인하고 `engine: codex`로 작은 일을 하나 돌림 | chief 카드의 "Codex sessions" 절 |
+| X6 | Codex 프로필의 `workspace-write` 샌드박스(네트워크 막힘)에서 work 세션의 `git push`, `gh pr create`, `git fetch`, `jflow node`(ssh)가 되는가. 기본 설정의 `approval_policy = on-request`와 검토 에이전트가 이것을 통과시키는가 | 시험용 `CODEX_HOME`에서 `engine: codex`로 `pr` 출구까지 가는 일을 돌림 | 프로필에 `[sandbox_workspace_write] network_access`를 넣을지 |
 
 ## nodes (다른 기계에서 명령 실행)를 쓰기 전에
 

@@ -76,6 +76,11 @@ class CardsTest(unittest.TestCase):
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
         self.assertEqual(set(policy["roles"]), {"plan", "test", "work", "review"})
+        self.assertEqual(set(policy["codex"]), set(policy["roles"]))
+        self.assertIn("codex", policy["max_live_sessions"])
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        self.assertIn("## Codex sessions", chief)
+        self.assertIn("codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home>", chief)
         for key in ("stall_minutes", "max_review_rounds", "max_restarts", "ci_wait_minutes", "max_ci_fixes",
                     "max_branch_length"):
             self.assertIsInstance(policy[key], int)

@@ -80,6 +80,8 @@ class DeployTest(unittest.TestCase):
         run = self.deploy()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("Preview only", run.stdout)
+        self.assertIn("jflow-{plan,test,work,review}.config.toml", run.stdout)
+        self.assertFalse((self.repo / "codex/jflow-work.config.toml").exists())
         self.assertEqual(self.home_names(), [".claude"])
         self.assertFalse((self.home / ".claude").is_symlink())
         self.assertFalse((self.repo / "codex/hooks.json").exists())
@@ -108,6 +110,11 @@ class DeployTest(unittest.TestCase):
         agents = (self.repo / "AGENTS.md").read_text()
         self.assertEqual((self.home / ".claude/CLAUDE.md").read_text(), agents)
         self.assertEqual((self.home / ".codex/AGENTS.md").read_text(), agents)
+        for role in ("plan", "test", "work", "review"):
+            profile = (self.home / f".codex/jflow-{role}.config.toml").read_text()
+            self.assertIn("developer_instructions = " + "'" * 3, profile)
+            self.assertIn("You run in Codex", profile)
+        self.assertFalse((self.home / ".codex/jflow-chief.config.toml").exists())
         for path in (".claude/skills", ".agents/skills"):
             self.assertEqual((self.home / path).resolve(), self.repo / "skills")
         for path in (".claude/hooks", ".codex/hooks"):

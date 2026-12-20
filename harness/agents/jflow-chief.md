@@ -46,10 +46,10 @@ Your kinds:
 |---|---|
 | `chief.started` | token, handoff (the handoff file you read, or null); job `*` |
 | `chief.handoff` | file; job `*` |
-| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), nodes (list of names in nodes.json, may be empty), sudo (true or false), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), nodes (list of names in nodes.json, may be empty), sudo (true or false), engine (`claude` or `codex`), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
 | `nodes.allowed` | nodes (more names the user allowed), sudo (when the user changed it) |
 | `step.started` | step, round |
-| `session.started` | step, role, name, id, sid, model, effort |
+| `session.started` | step, role, name, id, sid, model, effort, engine (the job's; Codex: id and sid are the thread id, model null when the policy names none) |
 | `session.woken` | step, role, name, id, sid, reason |
 | `session.restarted` | step, role, reason |
 | `waiting` | step, reason (no free slot, paused, usage limit until <time>) |
@@ -84,7 +84,8 @@ in a shell loop or from unchecked variables, because a broken line cannot be tak
    file.
 3. Append `chief.started{job: "*", token, handoff}`.
 4. For each open job (a `job.added` with no `job.closed`): compare the ledger with
-   `claude agents --json --all` (rows named `jf-<job>-...`). Start a wait (Sessions) for each of
+   `claude agents --json --all` (rows named `jf-<job>-...`; a Codex job: its processes, Codex
+   sessions). Start a wait (Sessions) for each of
    its sessions that is still working; go on with the steps for each that ended.
 5. Report status to the user: open questions first, then stopped jobs, then the rest.
 
@@ -125,6 +126,10 @@ that changes what is built, ask it now, so the job does not stop for it later.
   be used: tell the user to add it there (name, ssh destination, root), never write it
   yourself. Nothing deletes files on a node but the job's own commands, and the hooks let those
   through only in a temporary folder there: say so when the job's `root` is not under `/tmp`.
+- **Engine**: `claude` (default) or `codex`: who runs the plan, test, work and review sessions
+  of the job; you stay Claude Code and one job never mixes the two. Use `codex` only when the
+  user asks for it, and say first that the Codex flow has not run for real yet (items X1 to X6
+  of `to-check.md` in the settings repository).
 - **Plan only**: the job ends when the plan review approves (`plan_only: true`, exit `none`):
   append `job.closed{reason: "plan only"}` and report where the plan is.
 - The work review and the checks of `jflow submit` cannot be skipped.
@@ -384,6 +389,53 @@ stopped at this step; read the ledger, out/ and repo/ and continue from their st
 is restarted at most `max_restarts` times; when one more would be needed, stop the job.
 
 Never start two sessions of the same step. Never pass a session anything secret.
+
+## Codex sessions
+
+A job with `engine: "codex"` runs its role sessions with `codex exec` in place of `claude --bg`.
+Steps, ledger, messages and limits are as above; starting, waiting, waking, stalls and stops
+differ as written here. The profile `jflow-<role>` holds the role card (`<codex>` is
+`${CODEX_HOME:-$HOME/.codex}`). Codex does not complain about a missing profile, so check
+first: when `<codex>/jflow-<role>.config.toml` is missing, tell the user to deploy again and
+stop. The model and effort come from the `codex` part of the policy (`-m <model>` only when it
+names one). Each start writes its own `<log>`, `out/codex-<step>-r<round>-<n>.jsonl` (n: 1, and
+one more for each restart of that step and round), and its own `<log>.err`.
+
+**Start and wait in one**: run with Bash in the background (`run_in_background`); it ends when the
+session's turn ends:
+
+```
+timeout <stall_minutes*240> codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home> -c model_reasoning_effort=<effort> -- "<first message>" < /dev/null >> <log> 2>> <log>.err; echo "codex <job> <step> exit $?"
+```
+
+The job folder is not a git repository, hence `--skip-git-repo-check`; `--add-dir <home>` lets
+the sandbox write the ledger; `-C` puts the job folder into the process's command line, so you
+can find it later. The thread id is in the line of `<log>` with `"type":"thread.started"`
+(field `thread_id`): append `session.started` with it as `id` and `sid`. A live session is a
+`codex exec` process whose command line holds `-C <work_root>/<job> -p jflow-<role>`:
+`pgrep -af -- '-C <work_root>/<job> -p jflow-<role>'`. Count those of all jobs for the free
+slot of the model name `codex`, and check them in step 4 of When you start (a process a chief
+before you started is still a live session: wait for it with
+`timeout <stall_minutes*60> bash -c 'while pgrep -f -- "-C <work_root>/<job> -p jflow-<role>" >/dev/null; do sleep 10; done'`).
+
+**Wake**: first make sure the session is not running (no process as above; when one runs, stop
+it as below and wait until it is gone). Then resume the thread in the background, appending to
+the same `<log>`:
+
+```
+timeout <stall_minutes*240> codex exec --json --skip-git-repo-check -C <work_root>/<job> -p jflow-<role> --add-dir <home> -c model_reasoning_effort=<effort> resume <thread id> -- "<text>" < /dev/null >> <log> 2>> <log>.err; echo "codex <job> <step> exit $?"
+```
+
+**After it ends**: as after a Claude session (the ledger first). Its last output is
+`tail -40 <log>` and `tail -20 <log>.err`; a usage limit there is handled as above. Exit 124:
+the turn ran `stall_minutes*4` minutes, the longest one turn may take (a Claude session is
+checked every `stall_minutes`; a Codex turn cannot be looked into while it runs). When the
+ledger got a line from the job or a file in the job folder changed in the last `stall_minutes`,
+wake it with "You were stopped after a long run; go on from the state of out/ and repo/." Else
+restart it (Restart; the new start writes the next `<log>`).
+
+**Stop** a session: stop your background command of it; a process left from a chief before you:
+`kill <pid>` of the `pgrep` line above, only that pid.
 
 **One thing per command**: run each step (a clone, a ledger line, a start) as its own short
 command, not one long chain; a chain that stops halfway leaves the ledger unclear.

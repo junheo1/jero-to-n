@@ -23,7 +23,8 @@ scripts/deploy.sh --apply  # do it
 | `~/.codex` | `codex/` |
 | `~/.agents/skills` | `skills/` |
 
-It also generates `codex/hooks.json` from the hooks in `harness/settings.json`, and puts the values
+It also generates `codex/hooks.json` from the hooks in `harness/settings.json`, the Codex profiles
+of the jflow role cards (`codex/jflow-<role>.config.toml`), and puts the values
 of `harness/codex.toml` into `codex/config.toml`. Codex writes the rest of that file itself, so it
 is not committed and other entries in it are left as they are.
 
@@ -48,7 +49,7 @@ To undo, delete the three links and rename the backups to their old names.
 | Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
 | Claude Code output style | `harness/output-styles/brief.md` |
 | Claude Code status line | `harness/statusline/` |
-| jflow role cards (Claude Code) | `harness/agents/jflow-*.md` |
+| jflow role cards (Claude Code, and the Codex profiles `codex/jflow-*.config.toml` that `deploy.sh --apply` builds from them) | `harness/agents/jflow-*.md` |
 | jflow script, flow cards and default policy | `harness/jflow/` |
 
 `claude/` and `codex/` only connect these files to the names each program reads.
@@ -66,7 +67,7 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/test_build_codex_agents.py \
   tests/jflow/test_jflow.py tests/jflow/test_jflow_node.py tests/jflow/test_cards.py \
   tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
 ```

@@ -48,7 +48,7 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 | 훅 | `harness/hooks/`. 먼저 `harness/hooks-guideline.md`를 읽는다 |
 | Claude Code 출력 스타일 | `harness/output-styles/brief.md` |
 | Claude Code 상태 줄 | `harness/statusline/` |
-| jflow 역할 카드 (Claude Code) | `harness/agents/jflow-*.md` |
+| jflow 역할 카드 (Claude Code, 그리고 `deploy.sh --apply`가 이것으로 만드는 Codex 프로필 `codex/jflow-*.config.toml`) | `harness/agents/jflow-*.md` |
 | jflow 스크립트, 흐름 카드, 기본 정책 | `harness/jflow/` |
 
 `claude/`와 `codex/`는 이 파일들을 각 프로그램이 읽는 이름으로 연결할 뿐이다.
@@ -66,7 +66,7 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 ## 시험
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/test_build_codex_agents.py \
   tests/jflow/test_jflow.py tests/jflow/test_jflow_node.py tests/jflow/test_cards.py \
   tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
 ```

@@ -486,7 +486,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 8 (만듦) | `research` 흐름: `research.md`, `export` | 실제 실행. 출구 `file` |
   | 9 (만듦) | `status --stats` | 앞 단계에서 쌓인 ledger |
   | 10 (만듦, 확인 전) | nodes | 회사에서 |
-  | 11 | Codex 흐름: 역할 카드의 Codex용 빌드 | Codex로 실제 실행 |
+  | 11 (만듦, 확인 전) | Codex 흐름: 역할 카드의 Codex용 빌드 | Codex로 실제 실행 |
   | 12 | `vault` 출구 | 회사에서 |
 
 ### 3단계에서 정해진 세부 (2026-12-20)
@@ -654,6 +654,30 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 - 확인: 자동 테스트만 했다 (가짜 ssh로 원격 명령을 이 기계에서 돌림, 테스트 127개 통과). 실제 node와
   실제 세션에서는 돌리지 않았다 (`to-check.md`의 N6, N7).
 
+### 11단계에서 만든 것 (2026-12-21, 사용자가 아직 확인하지 않음)
+
+아래는 내 제안으로 만든 것이다. 사용자가 PR에서 확인하기 전에는 정해진 것이 아니다.
+
+- 빌드: `scripts/build_codex_agents.py`가 역할 카드 4장(plan, test, work, review)을 Codex 프로필
+  `codex/jflow-<역할>.config.toml`로 만든다. 카드 본문을 `developer_instructions`에 넣고
+  `sandbox_mode = "workspace-write"`를 둔다. 앞에 "Codex에서 돈다, '턴을 끝내라'는 답을 끝내라는 뜻,
+  `claude`와 `codex`를 실행하지 마라"는 몇 줄을 붙인다. chief는 Claude로 남으므로 만들지 않는다.
+  `deploy.sh --apply`가 만들고 커밋하지 않는다 (`hooks.json`과 같음). 미리 보기는 확인만 한다.
+- 쓰는 법: `codex exec -p jflow-<역할>`이 `$CODEX_HOME/jflow-<역할>.config.toml`을 사용자 설정 위에 얹는다
+  (Codex 0.178.0의 `--profile`). 카드의 `tools` 줄(리뷰는 편집 금지)은 Codex로 옮길 수 없어 글로만 남는다.
+- chief 카드: 등록할 때 `engine`(`claude` 기본, `codex`)을 정하고 `job.added`에 적는다. 사용자가 원할
+  때만 `codex`를 쓰고, 아직 실제로 돌려 보지 않았다고 먼저 말한다. "Codex sessions" 절에 시작, 깨우기,
+  끝난 뒤의 명령을 적었다. 시작과 기다림은 백그라운드 Bash 하나다 (`codex exec`가 끝나면 턴이 끝난 것).
+  ledger를 쓰도록 `--add-dir <chief 홈>`을 준다. 깨우기는 `codex exec ... resume <thread id>`다.
+  멈춤은 `stall_minutes`의 4배 동안 끝나지 않으면 `timeout`으로 끊고, 그 사이 진행이 있었으면 깨우고 없었으면
+  다시 시작한다. 살아 있는 세션은 `-C <일 폴더>`가 든 `codex exec` 프로세스로 찾는다 (chief가 바뀌어도 보임).
+  일 폴더가 git 저장소가 아니므로 `--skip-git-repo-check`를 준다. 별도 리뷰에서 이것이 빠져 Codex 일이
+  시작조차 못 하는 것을 찾아 고쳤다.
+- 정책: `codex` 칸(역할별 노력 수준, 모델은 기본값), `max_live_sessions`에 `codex: 3`.
+- 확인: 자동 테스트와, 빈 시험용 `CODEX_HOME`에서 `codex exec --strict-config -p jflow-<역할>`이 네 프로필을
+  모두 받아들이는 것(설정 오류 없이 로그인 단계에서 멈춤)까지 봤다. 로그인한 Codex로 일을 돌리지는
+  않았다 (`to-check.md`의 X1~X6).
+
 ### 회사 Ubuntu에서 확인한 것 (2026-12-20)
 
 `to-check.md`의 U1, U5~U12를 회사 기계에서 확인한 결과다. 회사 저장소는 이 저장소를 그대로 복사해 쓰고
@@ -699,7 +723,8 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   만들었다.
 - `vault` 출구의 모양: 내 계정 저장소의 main에 바로 커밋하고, md를 HTML로 바꾸고 색인을 돌려야 웹에 보인다는
   것까지 확인했다. 변환과 색인을 누가 어떤 명령으로 하는지는 정하지 않았다.
-- 역할 카드를 Codex용 `.toml`로 만드는 빌드 방법. Claude의 도구 제한은 Codex로 옮길 수 없다.
+- 역할 카드를 Codex용으로 만드는 방법: 11단계에서 프로필(`-p`)로 만들었다 (제안, 확인 전). 리뷰 세션의
+  편집 금지를 Codex에서 어떻게 지킬지(X4)는 정하지 않았다.
 
 ## 4. main에서 가져올 스킬과 훅
 
