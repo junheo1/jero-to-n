@@ -2,3 +2,4 @@
 - Write everything else in English: code, comments, commit messages, and files like `SKILL.md`.
 - Documents for people to read, such as result reports, get two versions: English (`x.md`) and Korean (`x.ko.md`).
 - Commands skipped by the guard hooks are recorded in `~/.local/state/harness/skipped/`. Read it when the user asks what was skipped.
+- Things not yet checked are listed in `to-check.md`. Add an item when something cannot be checked here, and delete it once it is checked.
