@@ -1,5 +1,5 @@
 {
-  "about": "jflow policy. Read by the jflow-chief session before it starts a session. A policy.json in chief's own folder replaces this file. roles: model and effort of each role session. work_root: where the job folders are made (~ is the home folder). max_live_sessions: live role sessions per model at one time (a model not listed: 1). stall_minutes: a session busy this long with no new ledger line and no changed file in its job folder is restarted. max_review_rounds: review rounds of one step; when the last one still asks for changes the job stops. max_restarts: restarts of one step; when one more would be needed the job stops. ci_wait_minutes: how long chief waits for the checks of a pull request. max_ci_fixes: fixes of failed checks per job; when one more would be needed the job stops.",
+  "about": "jflow policy. Read by the jflow-chief session before it starts a session. A policy.json in chief's own folder replaces this file. roles: model and effort of each role session. work_root: where the job folders are made (~ is the home folder). max_live_sessions: live role sessions per model at one time (a model not listed: 1). stall_minutes: a session busy this long with no new ledger line and no changed file in its job folder is restarted. max_review_rounds: review rounds of one step; when the last one still asks for changes the job stops. max_restarts: restarts of one step; when one more would be needed the job stops. ci_wait_minutes: how long chief waits for the checks of a pull request. max_ci_fixes: fixes of failed checks per job; when one more would be needed the job stops. max_branch_length: the longest branch name jflow/<job> may have, because some hosts refuse a longer one at the push (0: no limit).",
   "roles": {
     "plan": {"model": "fable", "effort": "medium"},
     "test": {"model": "opus", "effort": "medium"},
@@ -12,5 +12,6 @@
   "max_review_rounds": 4,
   "max_restarts": 2,
   "ci_wait_minutes": 60,
-  "max_ci_fixes": 2
+  "max_ci_fixes": 2,
+  "max_branch_length": 25
 }

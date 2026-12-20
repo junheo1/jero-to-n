@@ -10,19 +10,11 @@
 
 | # | 확인할 것 | 방법 | 정해지는 것 |
 |---|---|---|---|
-| U1 | 이 저장소의 자동 테스트가 통과하는가 | README의 테스트 명령을 그대로 실행 | 배포해도 되는지 |
 | U2 | Claude Code 샌드박스가 NFS 홈과 docker에서 도는가 | 시험용 폴더에서 샌드박스를 켠 세션으로 파일 쓰기, docker 명령, 네트워크를 해 봄 | `harness/settings.json`의 샌드박스 구역 (지금은 비어 있음) |
 | U3 | 회사 계정의 Codex에서 쓸 수 있는 모델 | `codex` 실행 뒤 모델 목록 | `harness/codex.toml`에 `model`을 넣을지 |
 | U4 | Codex의 네트워크 차단이 실제 작업에 불편한가 | 평소 작업을 하루 해 봄 | `sandbox_workspace_write.network_access` |
-| U5 | 예전 jflow의 cron이 남아 있는가 | `crontab -l` | 남아 있으면 손으로 지움. 배포 스크립트는 crontab을 건드리지 않음 |
-| U6 | ai-vault가 git 저장소인가, 누구 계정인가, main에 바로 커밋하는가 | 폴더에서 `git remote -v`, `git log` | `vault` 출구의 모양 |
-| U7 | ai-vault에 md를 넣으면 웹에 바로 보이는가, HTML로 바꿔야 하는가 | 지금 올리는 절차를 확인 | `vault` 출구에 변환 단계가 필요한지 |
-| U8 | 주로 다루는 저장소들의 테스트 도구와 명령, 걸리는 시간 | 각 저장소의 CI 설정과 README | 제출 관문에 끼울 검증 명령 |
-| U9 | 하드웨어, 다른 노드, docker가 있어야 도는 테스트의 비중 | 위와 같음 | 관문이 약한 저장소가 어디인지, nodes 기능의 필요 |
-| U10 | 저장소가 일마다 클론하기에 부담이 될 만큼 큰가 | 로컬 저장소를 원본으로 클론해 시간과 용량을 잼 | 클론 방식의 조정 |
-| U11 | Python 3.11 이상이 있는가 | `python3 --version`, `python3.11 --version` | jverify의 intake, grade, acceptance를 쓸 수 있는지 |
-| U12 | 회사 저장소에서 `gh pr checks`와 실패한 검사의 로그 읽기가 되는가. CI가 얼마나 걸리는가 | 열려 있는 PR 하나에서 `gh pr checks`, `gh run view --log-failed` | CI를 기다리는 시간, CI 실패 자동 처리를 쓸 수 있는지 |
 | U13 | `gh run rerun --failed`가 회사 저장소에서 되는가 (권한), auto 모드가 막지 않는가 | 실패한 검사가 있는 자기 PR에서 실행 | 흔들리는 검사를 다시 돌릴 수 있는지 |
+| U14 | 회사 호스트에서 고친 카드가 도는가: 저장소 밖의 chief가 `--repo <host>/<owner>/<name>`, `--hostname <host>`로 맞는 호스트에 묻는가. `gh`를 2.18.0 이상으로 올린 뒤 `gh pr checks --watch`, `gh pr view --json headRefOid`가 되는가 | `gh`를 올리고 회사 저장소의 연습용 PR로 일을 하나 돌림 | chief 카드의 호스트 규칙, `gh` 최소 버전 |
 
 ## 실제 세션에서 (어느 기계든)
 

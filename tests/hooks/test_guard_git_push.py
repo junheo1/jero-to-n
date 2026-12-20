@@ -25,6 +25,8 @@ class PushTest(unittest.TestCase):
         cls.base = Path(tmp.name).resolve()
         cls.fork = cls.repo("fork", origin="git@github.com:me/app.git", upstream="https://github.com/corp/app.git")
         cls.direct = cls.repo("direct", origin="https://github.com/corp/app.git")
+        cls.other_host = cls.repo("other-host", origin="git@ghe.example.com:me/app.git",
+                                  upstream="https://ghe.example.com/corp/app.git")
 
     @classmethod
     def git(cls, path, *args):
@@ -102,6 +104,14 @@ class PushTest(unittest.TestCase):
         self.assert_skipped(["git push", "git push -u origin HEAD"], self.direct, why="not my remote")
         self.assert_skipped(["git push git@github.com:corp/app.git work", "git push https://github.com/corp/app work"])
 
+    def test_another_github_host(self):
+        # Whose remote it is depends on the owner in the address, not on the host.
+        self.assert_runs(["git push origin work", "git push -f origin work", "git push git@ghe.example.com:me2/x.git work"],
+                         cwd=self.other_host)
+        self.assert_skipped(["git push upstream work", "git push https://ghe.example.com/corp/app.git work"],
+                            cwd=self.other_host, why="not my remote")
+        self.assert_skipped(["git push -f origin main"], cwd=self.other_host, why="forced push")
+
     def test_fetching_is_free(self):
         self.assert_runs([
             "git fetch upstream", "git pull upstream main", "git pull --rebase upstream main", "git merge upstream/main",
@@ -178,6 +188,13 @@ class GitHubTest(unittest.TestCase):
             "gh api repos/corp/app/pulls/1/comments", "gh api -X GET search/issues -f q=x", "gh --version", "gh",
             "gh api graphql -f query='query { viewer { login } }'", "gh pr merge --help", "gh search code x",
             "gh repo sync me/app", "gh repo sync", "curl -s https://api.github.com/repos/corp/app", "gh -R corp/app pr view 1",
+            # a GitHub server of one's own (GitHub Enterprise)
+            "gh repo sync ghe.example.com/me/app", "gh repo sync https://ghe.example.com/me/app",
+            "gh -R ghe.example.com/corp/app pr view 1", "gh pr checks https://ghe.example.com/corp/app/pull/3",
+            "gh run rerun 12 --failed --repo ghe.example.com/corp/app",
+            "gh api --hostname ghe.example.com repos/corp/app/pulls/1/comments",
+            "gh api --hostname=ghe.example.com repos/corp/app/pulls/1/comments",
+            "curl -s https://ghe.example.com/api/v3/repos/corp/app", "curl -d a=b https://example.com/form",
         ):
             with self.subTest(command):
                 self.assertEqual(self.skips(command), [])
@@ -191,6 +208,15 @@ class GitHubTest(unittest.TestCase):
             "gh api --method=PATCH repos/a/b", "gh api graphql -f query='mutation { x }'", "gh api graphql -F query=@q.txt",
             "gh repo sync corp/app", "gh repo sync me/app --force", "bash -c 'gh pr merge 1'", "gh my-alias",
             "curl -X DELETE https://api.github.com/repos/me/app", "curl -d '{}' https://api.github.com/repos/a/b/issues",
+            # a GitHub server of one's own (GitHub Enterprise)
+            "curl -X POST https://ghe.example.com/api/v3/repos/o/r/issues",
+            "curl -d '{}' https://ghe.example.com/api/v3/repos/a/b/issues",
+            "curl --json '{}' https://ghe.example.com/api/graphql", "curl -XPATCH ghe.example.com/api/v3/repos/a/b",
+            "gh repo sync ghe.example.com/corp/app", "gh repo sync https://ghe.example.com/corp/app",
+            "gh repo sync ghe.example.com/me/app --force", "gh -R ghe.example.com/me/app pr merge 1",
+            "gh api --hostname ghe.example.com -X POST repos/o/r/issues",
+            "gh api --hostname=ghe.example.com repos/o/r/issues -f title=x",
+            "gh api --hostname ghe.example.com graphql -f query='mutation { x }'",
         ):
             with self.subTest(command):
                 self.assertTrue(self.skips(command))

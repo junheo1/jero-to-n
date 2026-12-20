@@ -625,10 +625,49 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   출구까지 5/8 (나머지 셋은 일부러 넣은 질문, 취소, rebase). 일 하나의 중앙값 6.7분.
 - 찾았지만 고치지 않은 문제는 `bugs.md`에 모은다 (push 훅의 빈틈 둘, jflow의 작은 문제 셋).
 
+### 회사 Ubuntu에서 확인한 것 (2026-12-20)
+
+`to-check.md`의 U1, U5~U12를 회사 기계에서 확인한 결과다. 회사 저장소는 이 저장소를 그대로 복사해 쓰고
+회사 것은 따로 덧붙이기만 하므로, 여기서 나온 문제는 이 저장소에서 일반화해서 고친다.
+
+| # | 확인한 것 | 결과 | 정해지는 것 |
+|---|---|---|---|
+| U1 | 자동 테스트 | README의 명령(62개)과 `tests/hooks/`(47개) 모두 통과. README의 명령에 훅 테스트가 빠져 있었다 | README의 명령에 더함 |
+| U5 | 예전 jflow의 cron | 확인을 마쳤다 (결과는 이 메모로 전달되지 않았다) | 배포 스크립트는 crontab을 건드리지 않는다 (그대로) |
+| U6 | ai-vault | 내 계정의 git 저장소이고 main에 바로 커밋한다 | `vault` 출구는 PR 없이 커밋과 push |
+| U7 | ai-vault의 웹 | 웹은 작업 사본의 `site/` 폴더를 서빙한다. md를 HTML로 렌더하고 색인 스크립트를 돌려야 보인다 | `vault` 출구에 변환과 색인 단계가 필요 |
+| U8 | 저장소의 CI 시간 | 회사 Python 저장소 약 8분, Go 저장소 11~16분 (저장소별 테스트 명령은 이 메모로 전달되지 않았다) | `ci_wait_minutes` 60은 그대로 충분 |
+| U9 | 하드웨어가 필요한 검증 | 배포 설정 저장소의 실제 검증은 GPU 노드가 있어야 해서 PR의 CI에 없다 | 그 저장소는 관문이 약하다. nodes 기능이 필요 |
+| U10 | 클론 부담 | 로컬 원본에서 클론하면 1GB 저장소도 2.5초 | 일마다 클론하는 방식을 그대로 둠 |
+| U11 | Python | 기본 `python3`는 3.10. 3.11은 없고 3.12는 있다 | jverify의 3.11 이상이 필요한 부분은 `python3.12`로 불러야 함 (4번 항목에서 정함) |
+| U12 | `gh pr checks`, 실패 로그 읽기 | 회사 저장소에서 `gh pr checks`와 `gh run view --log-failed`가 된다 | CI 실패 자동 처리를 쓸 수 있음. 다시 돌리기 권한(U13)은 아직 |
+
+함께 확인한 사실과 그에 따른 수정 (2026-12-21, 이 저장소에서 고침):
+
+| 사실 | 고친 것 |
+|---|---|
+| GitHub가 github.com 하나가 아니다. 회사는 GitHub Enterprise(자체 호스트)를 쓰고 `gh`는 두 호스트에 로그인되어 있다. API 주소는 `https://<host>/api/v3/...`다 | `guard_git_push`: `curl`의 쓰기를 `api.github.com`뿐 아니라 어느 호스트의 `/api/v3`, `/api/graphql`에도 같은 기준으로 막는다. `gh repo sync`의 주인을 `[<host>/]<owner>/<name>`과 전체 주소에서 읽는다. `gh api --hostname`은 판단에 영향이 없다(테스트로 확인). 내 계정인지는 호스트와 무관하게 주소의 주인 이름으로 정한다(전부터 그랬고 테스트를 더함) |
+| 저장소 클론 안에서는 `gh --repo <owner>/<name>`이 git remote로 호스트를 찾지만, 저장소 밖(chief의 홈 폴더)에서는 github.com으로 간다 | chief 카드: 대상을 항상 `<host>/<owner>/<name>`으로 쓰고, 모든 `gh` 명령에 PR 주소, `--repo <target>`, `gh api`에는 `--hostname <host>`를 준다 |
+| 그 호스트는 push하는 브랜치 이름을 25자까지만 받는다 | 정책 `max_branch_length`(기본 25, 0은 제한 없음. 일 이름은 19자까지). chief가 등록할 때 넘으면 짧은 이름을 묻고, `jflow clone`도 거부한다. `clone`은 ledger 옆의 `policy.json`, 없으면 스크립트 옆의 것을 읽는다 |
+| 배포판 `gh`가 2.4.0이라 카드가 쓰는 기능이 없다 | 최소 버전은 2.18.0이다. `scripts/deploy.sh`가 낮거나 없으면 경고만 하고 계속한다(`--apply`도 막지 않음). 카드의 명령은 바꾸지 않았다 |
+
+`gh` 최소 버전의 근거 (cli/cli 저장소의 릴리스 노트):
+
+| 기능 | 들어간 버전 | 출처 |
+|---|---|---|
+| `gh pr checks --watch`, `--interval` | 2.5.1 (2022-02-15) | 릴리스 노트 "Add `pr checks --watch` flag", PR 4519 (`--interval`도 같은 PR) |
+| `gh run rerun --failed` | 2.6.0 (2022-03-15) | 릴리스 노트 "Rerun failed jobs" |
+| `gh pr view --json headRefOid` | 2.18.0 (2022-10-18) | 릴리스 노트 "Add `headRefOid` to pull request fields", PR 6399 |
+
+- `jflow.py`가 500줄 한도에 닿아 `open`과 `export`를 `harness/jflow/jflow_folder.py`로 옮겼다 (`jflow.py` 490줄).
+- 확인하지 못한 것: 고친 카드로 회사 호스트에서 실제 일을 돌리는 것, `gh` 2.18.0 이상에서의 실제 동작
+  (`to-check.md`의 U13, U14).
+
 ### 정하지 않은 것
 
 - node에서 파일 지우기: `guard_rm`이 ssh 안의 삭제 명령을 건너뛴다. node의 작업 폴더 아래만 통과시킬지.
-- `vault` 출구의 모양: ai-vault가 git 저장소인지, main에 바로 커밋하는지, md가 웹에 바로 보이는지.
+- `vault` 출구의 모양: 내 계정 저장소의 main에 바로 커밋하고, md를 HTML로 바꾸고 색인을 돌려야 웹에 보인다는
+  것까지 확인했다. 변환과 색인을 누가 어떤 명령으로 하는지는 정하지 않았다.
 - 역할 카드를 Codex용 `.toml`로 만드는 빌드 방법. Claude의 도구 제한은 Codex로 옮길 수 없다.
 
 ## 4. main에서 가져올 스킬과 훅

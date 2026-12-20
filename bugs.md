@@ -22,7 +22,6 @@
 |---|---|---|---|---|
 | B3 | chief가 `session.started`를 세션을 띄운 뒤 10~20초 늦게 적는다. 두 세션을 함께 띄우면 둘 다 띄운 뒤에 적는다 | 테스트 ledger에서 `session.started`와 그 세션의 첫 기록 시각을 비교 | ledger만 보면 세션이 실제보다 늦게 시작한 것으로 보인다. `--stats`의 단계별 시간은 `step.started`로 재서 영향이 없다 | 그대로 둔다. 시간을 `session.started`로 재지 않는다 |
 | B4 | work 세션을 깨우는 데 25~45초가 든다 (멈추고, 프로세스가 끝나길 기다리고, 다시 엶) | 테스트 ledger의 `review.done`과 `session.woken` 사이 | 수정 라운드마다 그만큼 늦어진다 | Claude Code에 살아 있는 백그라운드 세션에 메시지를 넣는 방법이 생기면 바꾼다 |
-| B5 | `jflow.py`가 500줄 한도에 닿았다 | `wc -l harness/jflow/jflow.py` | 다음에 명령을 더하려면 파일을 나눠야 한다 | `open`과 `export`를 `jflow_stats.py`처럼 다른 파일로 옮긴다 |
 
 ## 고친 것 (참고)
 
@@ -33,3 +32,9 @@
 | 3 | 리뷰 파일 이름이 카드에서 모호했다 | `review-plan-<라운드>.md`, `review-work-<라운드>.md`로 정함 |
 | 6 | chief가 셸 반복문으로 깨진 ledger 줄을 남겨 `status`에 가짜 일이 보였다 | `status`가 `job.added`가 있는 일만 보여 줌. 카드에 금지 문장 |
 | 7 | 백그라운드 세션이 git 저장소의 파일을 편집 도구로 고치지 못했다 | `jflow clone`이 일 폴더에 `worktree.bgIsolation: none` 설정을 씀 |
+| 9 뒤 | B5: `jflow.py`가 500줄 한도에 닿았다 | `open`, `export`를 `jflow_folder.py`로 옮김 (490줄) |
+| 9 뒤 | B6: README의 테스트 명령에 `tests/hooks/`의 세 파일이 빠져 있었다 | 명령에 더함 |
+| 9 뒤 | B7: 카드가 쓰는 `gh` 기능이 오래된 `gh`(2.4.0)에 없다 | 최소 버전 2.18.0을 README에 적고 `deploy.sh`가 경고함. 카드의 명령은 그대로 |
+| 9 뒤 | B8: push 훅이 github.com만 생각했다. 다른 호스트의 `/api/v3`로 가는 `curl` 쓰기가 통과했고, `gh repo sync <호스트>/<내 계정>/<이름>`은 막혔다 | 호스트와 무관하게 판단. 재현 테스트 추가 |
+| 9 뒤 | 브랜치 이름이 긴 일은 push에서야 거부됐다 (브랜치 이름 길이를 제한하는 호스트) | 정책 `max_branch_length`(25). chief가 등록할 때 묻고 `jflow clone`이 거부함 |
+| 9 뒤 | chief가 저장소 밖에서 호스트 없이 `gh`를 불러 github.com으로 갔다 | 카드의 대상을 `<host>/<owner>/<name>`으로 쓰고 `gh api`에 `--hostname`을 붙임 |

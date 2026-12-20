@@ -90,7 +90,9 @@ another chief took over: do nothing more and tell the user.
 
 ## Register a job
 
-The user gives: a job name (short, `[a-z0-9-]`), the flow (`code` or `research`), the type (one of the flow
+The user gives: a job name (short, `[a-z0-9-]`; the branch `jflow/<job>` may be at most
+`max_branch_length` characters of the policy, because some hosts refuse a longer branch at the
+push: when it is longer, ask for a shorter name before you make anything), the flow (`code` or `research`), the type (one of the flow
 card's `types`), the repository (a name in `repos.json`, or a path or URL with its base
 branch), the spec (a file or text), and optionally a fork to push to, an upstream to start
 from, the exit and steps to skip. Ask for what is missing; when the spec leaves open a decision
@@ -206,8 +208,12 @@ through submit and the work review again.
 That was the exit `none`. With the exit `pr` and no missing receipt, do not close the job yet:
 
 1. Wake the work session (Sessions) with: "Work review approved commit <sha>. Run the exit pr:
-   pull request to <owner/name> (`--repo`), base <base branch>, head <head>." The target is the
-   upstream when the job has one, else the fork. The head is `jflow/<job>` when the target is
+   pull request to <target> (`--repo`), base <base branch>, head <head>." The target is the
+   upstream when the job has one, else the fork, always written `<host>/<owner>/<name>`: read
+   the host from its address (`https://<host>/<owner>/<name>` or `git@<host>:<owner>/<name>`).
+   You run gh in your home folder, outside any repository, and there gh asks github.com unless
+   the command names the host: give every gh command the pull request's address (`<url>`),
+   `--repo <target>` or, for `gh api`, `--hostname <host>`. The head is `jflow/<job>` when the target is
    the fork itself, else `<fork owner>:jflow/<job>`.
 2. Wait for it as for any session. It writes `pr.opened{url, commit}`.
 3. Check it: `gh pr view <url> --json state,headRefOid,baseRefName,url` shows state `OPEN`, the
@@ -265,7 +271,8 @@ the job):
 
 **feedback** `<job>` (the user says a reviewer asked for changes): read the pull request's
 reviews and comments (`gh pr view <url> --json reviews,comments` and
-`gh api repos/<owner>/<name>/pulls/<number>/comments`). Write `out/feedback-<n>.md`: each
+`gh api --hostname <host> repos/<owner>/<name>/pulls/<number>/comments`, with the four parts from
+the pull request's address `https://<host>/<owner>/<name>/pull/<number>`). Write `out/feedback-<n>.md`: each
 comment with its author, its file and line and its text as a quotation, and your sorting:
 - inside the plan (a bug, a missing case, naming, style): for the work session;
 - it changes the `## Common` part of the plan or the spec: not for the work session. Tell the

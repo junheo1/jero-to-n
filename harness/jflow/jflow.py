@@ -6,13 +6,15 @@
       without a fork its push address is DISABLED. upstream is added to fetch from. Writes the marker
       .git/jflow.json (job, ledger, branch, base), a .claude/settings.json in the job folder that lets
       background sessions edit this copy, and prints one JSON line. Refuses a folder that
-      exists; when git fails (a fork that cannot be fetched), the half-made folder stays for a look.
+      exists and a branch name longer than max_branch_length of the policy (policy.json beside the
+      ledger, else the one beside this file; 0: no limit). When git fails (a fork that cannot be
+      fetched), the half-made folder stays for a look.
   jflow open JOB --work-root DIR --ledger FILE
       A job without a repository (the research flow): make <work-root>/<JOB>/out and the marker
       <work-root>/<JOB>/jflow.json. Its result is the one file out/result.md, pinned by its hash.
   jflow export DEST [--replace]
       The exit `file` of such a job: copy out/result.md to DEST when the ledger holds every receipt
-      for the file as it is now. Appends `exported`.
+      for the file as it is now. Appends `exported`. open and export are in jflow_folder.py.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
   jflow submit [--cmd CMD] [--timeout SECONDS]
@@ -186,46 +188,34 @@ def pin(folder, marker):
     return "sha256:" + hashlib.sha256(data).hexdigest() if data.strip() else None
 
 
-def open_job(args):
-    folder = os.path.join(os.path.abspath(os.path.expanduser(args.work_root)), args.job)
-    if os.path.lexists(os.path.join(folder, MARKER)) or os.path.lexists(os.path.join(folder, "repo")):
-        die(f"{folder} holds a job already")
-    os.makedirs(os.path.join(folder, "out"), exist_ok=True)
-    marker = {"job": args.job, "ledger": os.path.abspath(os.path.expanduser(args.ledger)),
-              "result": "out/result.md"}
-    with open(os.path.join(folder, MARKER), "w", encoding="utf-8") as handle:
-        json.dump(marker, handle)
-    print(json.dumps({**marker, "folder": folder}))
-    return 0
-
-
-def export(args):
-    folder, _, marker = find_job()
-    lines = job_lines(marker)
-    commit = pin(folder, marker) if "result" in marker else die("export is for a job without a repository")
-    missing = receipts(lines, commit)
-    if "file" not in ((last(lines, "job.added") or {}).get("exit") or []):
-        missing.append("exit 'file' registered for this job")
-    dest = os.path.abspath(os.path.expanduser(args.dest))
-    if os.path.lexists(dest) and not args.replace:
-        missing.append(f"a free destination ({dest} exists; --replace overwrites it)")
-    if missing:
-        print(f"jflow: job {marker['job']} may not leave yet; the result lacks: " + ", ".join(missing),
-              file=sys.stderr)
-        return 1
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(os.path.join(folder, marker["result"]), "rb") as source, open(dest, "wb") as target:
-        target.write(source.read())
-    append(marker["ledger"], "work", marker["job"], "exported", dest=dest, commit=commit)
-    print(f"exported to {dest}")
-    return 0
+def folder_command(args):
+    import jflow_folder  # beside this file; the job without a repository
+    return getattr(jflow_folder, "open_job" if args.command == "open" else "export")(args, sys.modules[__name__])
 
 
 # --- clone ----------------------------------------------------------------------------------------
 
+def policy(ledger):
+    """The policy of the chief that owns this ledger: the file beside the ledger, else the default one."""
+    home = os.path.dirname(os.path.abspath(os.path.expanduser(ledger)))
+    for folder in (home, os.path.dirname(os.path.abspath(__file__))):
+        try:
+            with open(os.path.join(folder, "policy.json"), encoding="utf-8") as handle:
+                return json.load(handle)
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as error:
+            die(f"cannot read the policy in {folder}: {error}")
+    return {}
+
+
 def clone(args):
     if not args.job or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in args.job):
         die(f"job name must be [a-z0-9-]: {args.job!r}")
+    limit = policy(args.ledger).get("max_branch_length") or 0
+    if limit and len(f"jflow/{args.job}") > limit:  # some hosts refuse a long branch at the push
+        die(f"branch jflow/{args.job} is longer than {limit} characters (max_branch_length of the policy): "
+            f"use a job name of at most {limit - 6}")
     folder = os.path.join(os.path.abspath(os.path.expanduser(args.work_root)), args.job, "repo")
     if os.path.lexists(folder):
         die(f"{folder} exists already")
@@ -471,11 +461,11 @@ def main(argv=None):
     p.add_argument("job")
     p.add_argument("--work-root", required=True)
     p.add_argument("--ledger", required=True)
-    p.set_defaults(run=open_job)
+    p.set_defaults(run=folder_command)
     p = commands.add_parser("export", help="the exit file")
     p.add_argument("dest")
     p.add_argument("--replace", action="store_true")
-    p.set_defaults(run=export)
+    p.set_defaults(run=folder_command)
     p = commands.add_parser("submit", help="the submit gate")
     p.add_argument("--step", choices=("work", "test"), default="work")
     p.add_argument("--cmd")

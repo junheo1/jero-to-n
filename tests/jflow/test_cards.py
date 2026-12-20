@@ -35,7 +35,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
 
     def test_cards_use_the_ledger_words_of_the_script(self):
-        script = (JFLOW / "jflow.py").read_text(encoding="utf-8")
+        script = "".join((JFLOW / name).read_text(encoding="utf-8") for name in ("jflow.py", "jflow_folder.py"))
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
         for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
                      "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported"):
@@ -66,8 +66,22 @@ class CardsTest(unittest.TestCase):
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
         self.assertEqual(set(policy["roles"]), {"plan", "test", "work", "review"})
-        for key in ("stall_minutes", "max_review_rounds", "max_restarts", "ci_wait_minutes", "max_ci_fixes"):
+        for key in ("stall_minutes", "max_review_rounds", "max_restarts", "ci_wait_minutes", "max_ci_fixes",
+                    "max_branch_length"):
             self.assertIsInstance(policy[key], int)
+        self.assertIn("max_branch_length", (AGENTS / "jflow-chief.md").read_text(encoding="utf-8"))
+
+    def test_gh_commands_name_the_host(self):
+        # chief runs gh outside any repository, where gh takes github.com unless the command names
+        # the host: a pull request address, --repo <host>/<owner>/<name> or --hostname.
+        for role in ROLES:
+            text = (AGENTS / f"jflow-{role}.md").read_text(encoding="utf-8")
+            for command in re.findall(r"`[^`\n]*\bgh (?:pr|run|api) [^`]*<[^`]*`", text):  # with arguments
+                with self.subTest(command):
+                    self.assertRegex(command, r"<url>|--repo <target>|--hostname <host>")
+            self.assertNotIn("<owner/name>", text)
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        self.assertIn("`<host>/<owner>/<name>`", chief)
 
     def test_links_into_the_settings_folder(self):
         self.assertTrue((REPO / "claude/agents/jflow-chief.md").is_file())

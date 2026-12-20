@@ -7,7 +7,8 @@ Claude Code와 Codex가 함께 쓰는 전역 지침, 스킬, 훅 한 벌이다. 
 
 ## 배포
 
-`bash`와 `python3`가 필요하다. Claude Code의 상태 줄에는 `jq`도 필요하다.
+`bash`와 `python3`가 필요하다. Claude Code의 상태 줄에는 `jq`도 필요하다. jflow의 PR 단계에는 `gh` 2.18.0
+이상이 필요하다. 더 낮거나 없으면 `deploy.sh`가 경고만 하고 계속한다.
 
 ```sh
 scripts/deploy.sh          # 훅을 검사하고 무엇이 바뀔지 보여 준다
@@ -65,5 +66,7 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 ## 시험
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py tests/jflow/test_cards.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
+  tests/jflow/test_jflow.py tests/jflow/test_cards.py \
+  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
 ```

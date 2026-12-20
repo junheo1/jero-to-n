@@ -7,6 +7,8 @@ matter. Any other remote, or one whose address cannot be read, is upstream.
     deleting a branch or tag, --mirror and --prune
   - upstream: every push is skipped; fetch and pull are not checked
   - gh: reading, `gh pr create` and `gh run rerun` run; everything else that changes GitHub is skipped
+  - the host does not matter: github.com and a GitHub server of one's own (https://<host>/api/v3) are
+    treated alike, and whose a repository is depends only on the owner in its address
   - a jflow working copy (it has .git/jflow.json): a push or `gh pr create` runs only when
     `jflow check-exit` finds the receipts of the job's commit in the ledger
 Pushes inside bash -c, eval and the shell scripts a command runs are checked too. Not covered: pushes
@@ -57,6 +59,8 @@ UNREADABLE = "the remote's address cannot be read, so it counts as upstream"
 DELETION = "deletes a branch or tag on the remote; clean up later"
 PYTHON_PUSH = re.compile(r"(?:system|popen|run|call|Popen|check_\w+)\(.{0,40}?\bgit\b.{0,80}?\bpush\b"
                          r"|(?:system|popen|run|call|Popen|check_\w+)\([\[\s'\"]{0,4}gh\b", re.S)
+# The REST and GraphQL API of github.com, and of a GitHub server on any other host.
+GITHUB_API = re.compile(r"\bapi\.github\.com\b|(?:^|[/@])[^/\s]+/api/(?:v3|graphql)(?:[/?#]|$)")
 
 
 def accounts(path=ACCOUNTS):
@@ -77,6 +81,14 @@ def owner(url):
     return parts[0].lower() if len(parts) == 2 else None
 
 
+def gh_owner(name):
+    """The account in a repository as gh takes it: [HOST/]OWNER/REPO or a full address, or None."""
+    if "://" in name or "@" in name:
+        return owner(name)
+    parts = name.strip("/").split("/")
+    return parts[-2].lower() if len(parts) in (2, 3) and all(parts) else None
+
+
 class Checker(Reader):
     COMMANDS = frozenset({"git", "gh", "hub", "find", "xargs", "ssh", "curl"})
     RISKY = re.compile(r"\bgit\b.*\bpush\b|\bgh\b", re.S)
@@ -88,10 +100,13 @@ class Checker(Reader):
         self.branch = None     # branch switched to earlier in the same command
         self.changed = False   # git settings changed earlier in the same command
 
-    def is_mine(self, url):
+    def mine(self):
         if self._mine is None:
             self._mine = accounts()
-        return owner(url) in self._mine
+        return self._mine
+
+    def is_mine(self, url):
+        return owner(url) in self.mine()
 
     def handle(self, name, args, redirects, pipeline, st):
         if name == "git":
@@ -344,7 +359,7 @@ class Checker(Reader):
         elif command == "api":
             self.gh_api(args[args.index("api") + 1:])
         elif command == "repo" and sub == "sync":
-            if "--force" in options or not all(self.is_mine("https://github.com/" + w) for w in words[2:3]):
+            if "--force" in options or not all(gh_owner(w) in self.mine() for w in words[2:3]):
                 self.skip(label, "only my own fork, without --force")
         elif command not in GH_ALLOWED or (GH_ALLOWED[command] is not None and sub and sub not in GH_ALLOWED[command]):
             self.skip(label, "changes GitHub; only reading and gh pr create are allowed")
@@ -379,13 +394,13 @@ class Checker(Reader):
             self.skip(f"gh api {path or ''}", "changes GitHub; only reading and gh pr create are allowed")
 
     def curl(self, args):
-        if not any("api.github.com" in a for a in args):
+        if not any(GITHUB_API.search(a) for a in args):
             return
         text = " ".join(args)
         method = re.search(r"(?:^|\s)(?:-[a-zA-Z]*X\s*|--request[ =])(\w+)", text)
         data = any(re.match(r"--(data|form|json|upload-file)|-[a-zA-Z]*[dFT]", a) for a in args)
         if (method.group(1).upper() not in ("GET", "HEAD") if method else data):
-            self.skip("curl api.github.com", "changes GitHub; only reading and gh pr create are allowed")
+            self.skip("curl to the GitHub API", "changes GitHub; only reading and gh pr create are allowed")
 
 
 def check(tool, data, cwd, home=None, mine=None):

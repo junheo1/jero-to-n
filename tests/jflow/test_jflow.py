@@ -92,6 +92,31 @@ class CloneTest(JflowTest):
         self.assertFalse((self.work_root / "Bad Name").exists())
 
 
+class BranchLengthTest(JflowTest):
+    """Some hosts refuse a long branch name at the push, long after the job started."""
+    def try_clone(self, job):
+        return self.jflow("clone", job, "--source", str(self.source), "--base", "main",
+                          "--work-root", str(self.work_root), "--ledger", str(self.ledger))
+
+    def test_limit_of_the_default_policy(self):
+        limit = json.loads((JFLOW.parent / "policy.json").read_text())["max_branch_length"]
+        fits = "a" * (limit - len("jflow/"))
+        self.assertEqual(self.try_clone(fits).returncode, 0)
+        long = self.try_clone(fits + "b")
+        self.assertEqual(long.returncode, 2)
+        self.assertIn(f"longer than {limit}", long.stderr)
+        self.assertFalse((self.work_root / (fits + "b")).exists())
+
+    def test_policy_beside_the_ledger_wins(self):
+        (self.tmp / "policy.json").write_text(json.dumps({"max_branch_length": 10}))
+        self.assertEqual(self.try_clone("abcd").returncode, 0)
+        self.assertEqual(self.try_clone("abcde").returncode, 2)
+        (self.tmp / "policy.json").write_text(json.dumps({"max_branch_length": 0}))  # 0: no limit
+        self.assertEqual(self.try_clone("a" * 60).returncode, 0)
+        (self.tmp / "policy.json").write_text("{broken")
+        self.assertIn("policy", self.try_clone("x").stderr)
+
+
 class SubmitTest(JflowTest):
     def setUp(self):
         super().setUp()

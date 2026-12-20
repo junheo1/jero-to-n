@@ -50,9 +50,15 @@ class DeployTest(unittest.TestCase):
             with open(self.repo / "harness/hooks-list.md", "a") as f:
                 f.write(f"| `{script}` | test | - | - | - |\n")
 
-    def deploy(self, *args):
-        return subprocess.run([self.repo / "scripts/deploy.sh", *args], capture_output=True, text=True,
-                              env=dict(os.environ, HOME=str(self.home)))
+    def deploy(self, *args, gh=None):
+        env = dict(os.environ, HOME=str(self.home))
+        if gh is not None:  # a fake gh that only prints this version line
+            tool = self.home.parent / "bin/gh"
+            tool.parent.mkdir(exist_ok=True)
+            tool.write_text(f"#!/bin/sh\necho '{gh}'\n")
+            tool.chmod(0o755)
+            env["PATH"] = f"{tool.parent}{os.pathsep}{env['PATH']}"
+        return subprocess.run([self.repo / "scripts/deploy.sh", *args], capture_output=True, text=True, env=env)
 
     def home_names(self):
         # Apple's python3 creates ~/Library by itself.
@@ -77,6 +83,24 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(self.home_names(), [".claude"])
         self.assertFalse((self.home / ".claude").is_symlink())
         self.assertFalse((self.repo / "codex/hooks.json").exists())
+
+    def test_old_gh_gets_a_warning(self):
+        # The jflow cards use gh features up to 2.18.0; an older gh only warns, the deploy goes on.
+        for line in ("gh version 2.4.0+dfsg1 (2022-03-23 Ubuntu 2.4.0+dfsg1-2)", "gh version 2.17.9 (2022-10-01)",
+                     "something else"):
+            with self.subTest(line):
+                run = self.deploy(gh=line)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn("WARNING: gh", run.stderr)
+                self.assertIn("2.18.0", run.stderr)
+        for line in ("gh version 2.18.0 (2022-10-18)", "gh version 2.91.0 (2026-04-22)", "gh version 10.0.1 (2030-01-01)"):
+            with self.subTest(line):
+                run = self.deploy(gh=line)
+                self.assertEqual((run.returncode, run.stderr), (0, ""))
+        run = self.deploy("--apply", gh="gh version 2.4.0 (2021-12-21)")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("WARNING: gh 2.4.0", run.stderr)
+        self.assertTrue((self.home / ".claude").is_symlink())
 
     def test_apply_links_the_home_folders(self):
         run = self.deploy("--apply")

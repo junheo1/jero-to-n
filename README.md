@@ -7,7 +7,8 @@ repository on any computer and run `scripts/deploy.sh` to use it there.
 
 ## Deploy
 
-Requires `bash` and `python3`. The Claude Code status line also needs `jq`.
+Requires `bash` and `python3`. The Claude Code status line also needs `jq`. The pull request steps of
+jflow need `gh` 2.18.0 or newer; `deploy.sh` warns when it is older or missing and goes on.
 
 ```sh
 scripts/deploy.sh          # check the hooks and show what would change
@@ -65,5 +66,7 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py tests/jflow/test_cards.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
+  tests/jflow/test_jflow.py tests/jflow/test_cards.py \
+  tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
 ```
