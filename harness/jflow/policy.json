@@ -1,0 +1,13 @@
+{
+  "about": "jflow policy. Read by the jflow-chief session before it starts a session. A policy.json in chief's own folder replaces this file. roles: model and effort of each role session. work_root: where the job folders are made (~ is the home folder). max_live_sessions: live role sessions per model at one time (a model not listed: 1). stall_minutes: a session busy this long with no new ledger line and no changed file in its job folder is restarted. max_review_rounds: review rounds of one step; when the last one still asks for changes the job stops. max_restarts: restarts of one step; when one more would be needed the job stops.",
+  "roles": {
+    "plan": {"model": "fable", "effort": "medium"},
+    "work": {"model": "opus", "effort": "medium"},
+    "review": {"model": "fable", "effort": "medium"}
+  },
+  "work_root": "~/jflow-work",
+  "max_live_sessions": {"opus": 10, "sonnet": 3, "haiku": 3, "fable": 5},
+  "stall_minutes": 30,
+  "max_review_rounds": 4,
+  "max_restarts": 2
+}

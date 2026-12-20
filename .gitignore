@@ -7,6 +7,8 @@
 !/claude/skills
 !/claude/output-styles
 !/claude/statusline
+!/claude/agents
+!/claude/jflow
 
 /codex/*
 !/codex/AGENTS.md

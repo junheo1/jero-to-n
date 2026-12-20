@@ -1,0 +1,69 @@
+"""Static checks of the jflow cards, the flow cards and the policy file."""
+import json
+import re
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+AGENTS = REPO / "harness/agents"
+JFLOW = REPO / "harness/jflow"
+ROLES = ("chief", "plan", "work", "review")
+
+
+def front_matter(path):
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    assert match, f"{path} has no front matter"
+    fields = dict(line.split(":", 1) for line in match.group(1).splitlines())
+    return {key.strip(): value.strip() for key, value in fields.items()}, text[match.end():]
+
+
+class CardsTest(unittest.TestCase):
+    def test_role_cards(self):
+        for role in ROLES:
+            with self.subTest(role):
+                fields, body = front_matter(AGENTS / f"jflow-{role}.md")
+                self.assertEqual(fields["name"], f"jflow-{role}")
+                self.assertIn("Never use as a subagent", fields["description"])
+                self.assertIn("## Limits", body)
+                # The real ~/.claude may hold another version: every path goes through <cfg>.
+                self.assertNotIn("~/.claude", body)
+                self.assertNotIn("$HOME/.claude/jflow", body)
+
+    def test_review_cannot_edit(self):
+        fields, _ = front_matter(AGENTS / "jflow-review.md")
+        self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
+
+    def test_cards_use_the_ledger_words_of_the_script(self):
+        script = (JFLOW / "jflow.py").read_text(encoding="utf-8")
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed"):
+            with self.subTest(kind):
+                self.assertIn(f'"{kind}"', script)
+                self.assertIn(kind, chief)
+        for card in ("plan", "work", "review"):
+            self.assertIn('"job":"<job>"', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
+
+    def test_flow_card(self):
+        fields, body = front_matter(JFLOW / "flows/code.md")
+        self.assertEqual(fields["name"], "code")
+        self.assertEqual(fields["types"], "feature, fix, refactor, perf")
+        for section in ("plan", "work", "review", "report"):
+            self.assertIn(f"\n## {section}\n", body)
+        for kind in fields["types"].split(", ")[1:]:
+            self.assertGreaterEqual(body.count(f"\n`{kind}`:"), 3, kind)
+
+    def test_policy(self):
+        policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(policy["roles"]), {"plan", "work", "review"})
+        for key in ("stall_minutes", "max_review_rounds", "max_restarts"):
+            self.assertIsInstance(policy[key], int)
+
+    def test_links_into_the_settings_folder(self):
+        self.assertTrue((REPO / "claude/agents/jflow-chief.md").is_file())
+        self.assertTrue((REPO / "claude/jflow/jflow.py").is_file())
+        self.assertTrue((REPO / "claude/jflow/flows/code.md").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

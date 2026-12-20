@@ -47,6 +47,8 @@ To undo, delete the three links and rename the backups to their old names.
 | Hooks | `harness/hooks/`; read `harness/hooks-guideline.md` first |
 | Claude Code output style | `harness/output-styles/brief.md` |
 | Claude Code status line | `harness/statusline/` |
+| jflow role cards (Claude Code) | `harness/agents/jflow-*.md` |
+| jflow script, flow cards and default policy | `harness/jflow/` |
 
 `claude/` and `codex/` only connect these files to the names each program reads.
 
@@ -63,5 +65,5 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py tests/jflow/test_cards.py
 ```
