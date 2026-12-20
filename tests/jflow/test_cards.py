@@ -35,15 +35,25 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
 
     def test_cards_use_the_ledger_words_of_the_script(self):
-        script = "".join((JFLOW / name).read_text(encoding="utf-8") for name in ("jflow.py", "jflow_folder.py"))
+        script = "".join((JFLOW / name).read_text(encoding="utf-8") for name in ("jflow.py", "jflow_folder.py", "jflow_node.py"))
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
         for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
-                     "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported"):
+                     "tests.locked", "test.skipped", "plan.returned", "job.stopped", "exported", "nodes.allowed"):
             with self.subTest(kind):
                 self.assertIn(f'"{kind}"', script)
                 self.assertIn(kind, chief)
         for card in ("plan", "test", "work", "review"):
             self.assertIn('"job":"<job>"', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
+
+    def test_nodes_go_through_jflow_node(self):
+        chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
+        self.assertIn("nodes.json", chief)
+        self.assertIn("sudo (true or false)", chief)
+        for card in ("plan", "test", "work"):
+            with self.subTest(card):
+                self.assertIn('/jflow/jflow.py" node <node> --', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
+        for card in ("test", "work"):
+            self.assertIn("Never ssh to a node yourself", (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
 
     def test_flow_card(self):
         fields, body = front_matter(JFLOW / "flows/code.md")

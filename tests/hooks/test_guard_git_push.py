@@ -167,6 +167,8 @@ class PushTest(unittest.TestCase):
             f"cd / && git -C {self.fork} push upstream", f"cd {self.direct} && git push", "(git push upstream)",
             "git commit -m x && git push upstream x", "git remote add o2 git@github.com:corp/x.git && git push o2 work",
             "python3 -c \"import subprocess; subprocess.run(['git', 'push'])\"", "ssh host 'cd x && git push'",
+            "python3 ~/.claude/jflow/jflow.py node gpu1 -- 'cd x && git push upstream'",
+            "python3 -u ~/.claude/jflow/jflow.py node gpu1 git push upstream main --",
             "git send-pack origin", "find . -name x -exec git push upstream \\;", "git push --recurse-submodules=on-demand",
         ])
         self.assert_runs([

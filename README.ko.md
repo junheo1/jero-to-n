@@ -67,6 +67,6 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 
 ```sh
 python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py \
-  tests/jflow/test_jflow.py tests/jflow/test_cards.py \
+  tests/jflow/test_jflow.py tests/jflow/test_jflow_node.py tests/jflow/test_cards.py \
   tests/hooks/test_guard_git_push.py tests/hooks/test_guard_rm.py tests/hooks/test_report_skipped.py
 ```

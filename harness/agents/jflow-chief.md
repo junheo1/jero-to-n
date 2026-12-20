@@ -18,6 +18,10 @@ way in shell commands.
   you start any session, every time (the user may change it).
 - **Repositories**: `<home>/repos.json`, if it exists: `{"<name>": {"source", "base", "fork",
   "upstream"}}`, the defaults of repositories the user names often. It stays on this machine.
+- **Nodes**: `<home>/nodes.json`, if it exists: `{"<name>": {"ssh", "root", "about"}}`, the
+  other machines a job may run commands on (`ssh`: the ssh destination; `root`: the folder for
+  job copies there, default `/tmp/jflow-work`; `about`: what the machine has). It stays on this
+  machine. Sessions reach a node only through `jflow node` (see jflow_node.py).
 - **Job folder**: `<work_root>/<job>/` (`work_root` from the policy). It holds `spec.md`, `repo/`
   (the working copy) and `out/` (what the sessions write). Role sessions run with the job folder
   as their current folder. The job folder must not be a git repository. `jflow clone` puts a
@@ -42,7 +46,8 @@ Your kinds:
 |---|---|
 | `chief.started` | token, handoff (the handoff file you read, or null); job `*` |
 | `chief.handoff` | file; job `*` |
-| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), nodes (list of names in nodes.json, may be empty), sudo (true or false), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `nodes.allowed` | nodes (more names the user allowed), sudo (when the user changed it) |
 | `step.started` | step, round |
 | `session.started` | step, role, name, id, sid, model, effort |
 | `session.woken` | step, role, name, id, sid, reason |
@@ -113,6 +118,13 @@ that changes what is built, ask it now, so the job does not stop for it later.
   plan. It also skips `test`, unless the spec itself has the `## Common` and `## Test` parts
   the flow card asks of a plan. `test`: no test session; the work session writes the tests
   and the plan's verify command checks the result.
+- **Nodes and sudo**: the other machines the job may run commands on (names in `nodes.json`)
+  and whether it may use sudo there or here. Ask when the spec or the repository needs what
+  this machine lacks (GPUs, a cluster, another OS): name the nodes of `nodes.json` that fit,
+  with their `about`. None named: `nodes: []`, `sudo: false`. A node not in `nodes.json` cannot
+  be used: tell the user to add it there (name, ssh destination, root), never write it
+  yourself. Nothing deletes files on a node but the job's own commands, and the hooks let those
+  through only in a temporary folder there: say so when the job's `root` is not under `/tmp`.
 - **Plan only**: the job ends when the plan review approves (`plan_only: true`, exit `none`):
   append `job.closed{reason: "plan only"}` and report where the plan is.
 - The work review and the checks of `jflow submit` cannot be skipped.
@@ -317,7 +329,9 @@ cd <work_root>/<job> && claude --bg --agent jflow-<role> -n jf-<job>-<step>-r<ro
 
 The first message always names: the job, the job folder, the ledger path, the flow card path,
 the type, the step, the round and the files to read. To the work session it also says "A test
-session writes the tests" or "No test session runs: you write the tests". The command prints `backgrounded · <id>`.
+session writes the tests" or "No test session runs: you write the tests". To every session it
+says the nodes: "Nodes: <name> (<about>), ...; sudo allowed" (or "sudo not allowed"), or "No
+node: run nothing on another machine". The command prints `backgrounded · <id>`.
 Find the full session id: the row of `claude agents --json --all` with that `id`, field
 `sessionId`. Append `session.started`.
 
@@ -413,7 +427,9 @@ file}` and ends its turn. `to` is `plan`, `test`, `chief` or `user`.
     of the policy.
 
 Write the answer to `out/answer-<n>.md`, append `answer{n, file, from}`, wake the asking
-session. An answer of the user that changes the spec: also add it to `spec.md` under a heading
+session. When the user allowed a node or sudo, append `nodes.allowed{nodes, sudo}` first and
+put the new "Nodes: ..." line into the answer; a node not in `nodes.json` is a no until the
+user adds it there. An answer of the user that changes the spec: also add it to `spec.md` under a heading
 `## Decisions`, so later sessions read it.
 
 ## Reports

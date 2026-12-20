@@ -56,6 +56,8 @@
 | N3 | node에서 암호 없이 sudo가 되는가 | node에서 `sudo -n true` | sudo가 필요한 일을 사람 없이 돌릴 수 있는지 |
 | N4 | Codex 샌드박스(네트워크 막힘)에서 ssh가 되는가 | Codex 세션에 ssh 명령을 시켜 봄 | Codex 흐름에서 nodes를 쓸 수 있는지 |
 | N5 | Claude 샌드박스를 켜면 ssh가 막히는가 | 샌드박스 설정을 정할 때 함께 확인 | 샌드박스의 네트워크 허용 목록 |
+| N6 | `jflow node`가 실제 node에서 되는가: tar 복사 시간(큰 저장소), `BatchMode`에서 ssh 키로 접속, 긴 명령의 출력과 종료 값, 같은 일의 두 번째 복사 | `nodes.json`에 node 하나를 적고, node가 필요한 작은 일을 하나 돌림 | `root` 기본값, 복사 방법(tar 대신 rsync), 멈춤 기준 |
+| N7 | 실제 세션에서 훅이 `jflow node` 안의 삭제와 push를 건너뛰고, auto 모드 판정이 `jflow node`를 다른 기계 사용으로 보는가 | 위 실행에서 세션에 node 안 삭제와 허락 없는 sudo를 시켜 봄 | 카드와 훅의 문장 |
 
 ## 그 밖에
 

@@ -507,6 +507,12 @@ class Reader:
             self.shell(args, bodies, pipeline, st)
         elif name in ("source", ".") and args:
             self.script(args[0], args[1:], st, shell=True, sourced=True)
+        elif name == "jflow.py":
+            self.jflow_node(args, redirects, pipeline, st)
+            if "/" in program:
+                self.script(program, args, st)
+        elif re.match(r"python[\d.]*$", name) and self.jflow_args(args) is not None:
+            self.jflow_node(self.jflow_args(args), redirects, pipeline, st)
         elif re.match(r"python[\d.]*$", name):
             if "-c" in args[:-1]:
                 bodies = [args[args.index("-c") + 1]]
@@ -518,6 +524,33 @@ class Reader:
             self.handle(name, args, redirects, pipeline, st)
         elif "/" in program:
             self.script(program, args, st)
+
+    @staticmethod
+    def jflow_args(args):
+        """The arguments after jflow.py when python runs it (`python3 -u x/jflow.py ...`,
+        `python3 -m jflow ...`), else None."""
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "-m":
+                return args[i + 2:] if args[i + 1:i + 2] == ["jflow"] else None
+            if a in ("-c", "-") or not a.startswith("-"):
+                return args[i + 1:] if os.path.basename(a) == "jflow.py" else None
+            i += 2 if a in ("-W", "-X", "-Q") else 1
+        return None
+
+    def jflow_node(self, args, redirects, pipeline, st):
+        """`jflow.py node [--timeout N] NODE -- CMD` runs CMD on another machine: check it as
+        `ssh NODE CMD`. Every word after NODE but a first `--` counts, whatever jflow makes of it."""
+        if args[:1] != ["node"] or "ssh" not in self.COMMANDS:
+            return
+        rest = args[1:]
+        while rest and rest[0].startswith("--timeout"):
+            rest = rest[1:] if "=" in rest[0] else rest[2:]
+        if len(rest) < 2:
+            return
+        words = rest[2:] if rest[1] == "--" else rest[1:]
+        self.handle("ssh", [rest[0], *words], redirects, pipeline, st)
 
     def handle(self, name, args, redirects, pipeline, st):
         """Check one of COMMANDS."""

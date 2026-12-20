@@ -119,6 +119,19 @@ class ShellTest(unittest.TestCase):
         ])
         self.assert_runs(["rsync -a --delete a/ build/", "git -C /tmp/x clean -fdx", "ssh host ls"])
 
+    def test_jflow_node_is_read_as_ssh(self):
+        jflow = 'python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jflow/jflow.py" node gpu1'
+        self.assert_skipped([f"{jflow} -- rm -rf /data/x", f"{jflow} -- 'rm -rf build'",
+                             "python3 x/jflow.py node --timeout 9 gpu1 -- rm -r b", "/x/jflow.py node gpu1 -- rm -rf /data/x",
+                             # a `--` later on, other spellings of python
+                             f"{jflow} rm -rf /data/x --", f"{jflow} bash -c 'rm -rf /data/x' -- x",
+                             "python3 -u x/jflow.py node gpu1 -- rm -rf /data/x", "python3 -I x/jflow.py node gpu1 -- rm -rf /d",
+                             "env python3 -u x/jflow.py node gpu1 -- rm -rf /d", "python3 -W ignore x/jflow.py node g -- rm -rf /d",
+                             "cd ~/.claude/jflow && python3 -m jflow node gpu1 -- rm -rf /data/x",
+                             "python3 x/jflow.py node --timeout=9 gpu1 -- rm -rf /d"])
+        self.assert_runs([f"{jflow} -- make test", f"{jflow} -- 'cd /tmp/jflow-work/j1/tree && rm -rf build'",
+                          f"{jflow} -- rm -rf /tmp/jflow-work/j1/tree/build", "python3 /x/jflow.py status"])
+
     def test_no_project_in_the_home_folder(self):
         self.assert_skipped(["rm -rf x/y", "rm a"], cwd=HOME)
         self.assert_runs(["rm -rf /tmp/x"], cwd=HOME)

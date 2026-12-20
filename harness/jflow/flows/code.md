@@ -29,7 +29,9 @@ Every type, `## Test`:
   to). The work session does not touch them.
 - Test command: one shell command, run in `repo/`, that exits 0 only when the done criteria
   hold. It runs the new tests and the existing tests of the code the change touches. Use the
-  test tool the repository already uses. It is the verify command of the job.
+  test tool the repository already uses. It is the verify command of the job. When it needs
+  another machine (one of the job's nodes), it is
+  `python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/jflow/jflow.py" node <node> -- '<command>'`.
 - Level and doubles: unit or through a real process, file or service; what may be replaced by
   a double and what must be real.
 - Not testable: the criteria no test can check, and how the reviewer checks each instead.

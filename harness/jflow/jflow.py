@@ -26,6 +26,8 @@
       verified record and the work review approval of the commit (default: the tip of the job's
       branch) and the job was registered with that exit; exit 1 and the list of what is missing
       otherwise. A folder that is no jflow working copy passes.
+  jflow node [--timeout SECONDS] [NODE -- CMD...]
+      Run a command of the job on another machine it may use; see jflow_node.py.
   jflow status [JOB] [--ledger FILE] [--stats]
       Step, review rounds, submit failures and the missing receipts of each job. --stats: the numbers
       of all jobs (reviews first), from jflow_stats.py.
@@ -188,9 +190,9 @@ def pin(folder, marker):
     return "sha256:" + hashlib.sha256(data).hexdigest() if data.strip() else None
 
 
-def folder_command(args):
-    import jflow_folder  # beside this file; the job without a repository
-    return getattr(jflow_folder, "open_job" if args.command == "open" else "export")(args, sys.modules[__name__])
+def helper(args):  # open, export: jflow_folder.py; node: jflow_node.py (beside this file)
+    module = __import__("jflow_node" if args.command == "node" else "jflow_folder")
+    return getattr(module, {"open": "open_job"}.get(args.command, args.command))(args, sys.modules[__name__])
 
 
 # --- clone ----------------------------------------------------------------------------------------
@@ -461,11 +463,11 @@ def main(argv=None):
     p.add_argument("job")
     p.add_argument("--work-root", required=True)
     p.add_argument("--ledger", required=True)
-    p.set_defaults(run=folder_command)
+    p.set_defaults(run=helper)
     p = commands.add_parser("export", help="the exit file")
     p.add_argument("dest")
     p.add_argument("--replace", action="store_true")
-    p.set_defaults(run=folder_command)
+    p.set_defaults(run=helper)
     p = commands.add_parser("submit", help="the submit gate")
     p.add_argument("--step", choices=("work", "test"), default="work")
     p.add_argument("--cmd")
@@ -477,12 +479,20 @@ def main(argv=None):
     p.add_argument("--commit")
     p.add_argument("--exit", choices=("pr", "file"))
     p.set_defaults(run=check_exit)
+    p = commands.add_parser("node", help="run a command on another machine")
+    p.add_argument("node", nargs="?")
+    p.add_argument("--timeout", type=int)
+    p.add_argument("rest", nargs="*")  # anything before the `--`: refused
+    p.set_defaults(run=helper, cmd=[])
     p = commands.add_parser("status", help="where each job stands")
     p.add_argument("job", nargs="?")
     p.add_argument("--ledger")
     p.add_argument("--stats", action="store_true")
     p.set_defaults(run=status)
-    args = parser.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    cut = argv.index("--") if argv[:1] == ["node"] and "--" in argv else len(argv)  # the rest is the node's
+    args = parser.parse_args(argv[:cut])
+    args.cmd = argv[cut:] if cut < len(argv) else getattr(args, "cmd", None)
     return args.run(args)
 
 

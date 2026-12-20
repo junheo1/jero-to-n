@@ -71,6 +71,19 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
 - **The plan changed**: read its `## Common` and `## Test` parts again, change the tests to
   match, record again.
 
+## Nodes
+
+Your first message says which other machines (nodes) the job may use and whether sudo is
+allowed, or "No node". Run commands on a node only with
+`python3 "<cfg>/jflow/jflow.py" node <node> -- '<command>'` in the job folder: it copies the
+working tree of `repo/` to the node and runs the command there (`jflow node` alone lists the
+nodes). Never ssh to a node yourself, never use a node or sudo the message does not allow:
+when the work needs one, ask the user (Questions; it reaches another machine). A command that
+runs long writes its output under `out/` as here (`... > out/node-log.txt 2>&1`). jflow
+deletes nothing on a node. The hooks let a delete there through only as an absolute path in a
+temporary folder (`rm -rf /tmp/jflow-work/<job>/tree/build`, or `cd <that folder> && rm -rf
+build`) and skip every other one.
+
 ## Questions
 
 A done criterion that cannot be tested from the boundary as written, or two criteria that
