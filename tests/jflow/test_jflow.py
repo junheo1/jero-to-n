@@ -1,0 +1,276 @@
+"""Tests for harness/jflow/jflow.py. Every repository is a throwaway one in a temporary folder."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+JFLOW = Path(__file__).resolve().parents[2] / "harness/jflow/jflow.py"
+
+
+class JflowTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        # An empty home, so the user's git settings (signing, hooks, aliases) play no part.
+        (self.tmp / "home").mkdir()
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.tmp / "home"), "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+        self.source = self.tmp / "source"
+        self.source.mkdir()
+        self.git(self.source, "init", "--quiet", "-b", "main")
+        (self.source / "app.txt").write_text("one\n")
+        self.git(self.source, "add", "-A")
+        self.git(self.source, "commit", "--quiet", "-m", "start")
+        self.ledger = self.tmp / "ledger.jsonl"
+        self.work_root = self.tmp / "work"
+
+    def git(self, folder, *args):
+        return subprocess.run(["git", "-C", str(folder), *args], env=self.env, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def jflow(self, *args, cwd=None):
+        return subprocess.run([sys.executable, str(JFLOW), *args], env=self.env, cwd=str(cwd or self.tmp),
+                              capture_output=True, text=True)
+
+    def clone(self, job="j1", *extra):
+        result = self.jflow("clone", job, "--source", str(self.source), "--base", "main",
+                            "--work-root", str(self.work_root), "--ledger", str(self.ledger), *extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.work_root / job / "repo"
+
+    def add(self, kind, job="j1", by="chief", **fields):
+        with open(self.ledger, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"t": "2026-01-01T00:00:00Z", "by": by, "job": job, "kind": kind, **fields}) + "\n")
+
+    def lines(self, kind=None):
+        if not self.ledger.exists():
+            return []
+        found = [json.loads(raw) for raw in self.ledger.read_text().splitlines() if raw.strip().startswith("{")]
+        return [line for line in found if kind is None or line["kind"] == kind]
+
+    def commit(self, repo, name="app.txt", text="two\n", amend=False):
+        (repo / name).write_text(text)
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "--quiet", *(["--amend", "--no-edit"] if amend else ["-m", "change"]))
+        return self.git(repo, "rev-parse", "HEAD")
+
+
+class CloneTest(JflowTest):
+    def test_makes_the_working_copy(self):
+        repo = self.clone()
+        self.assertEqual(self.git(repo, "rev-parse", "--abbrev-ref", "HEAD"), "jflow/j1")
+        self.assertEqual(self.git(repo, "remote", "get-url", "--push", "origin"), "DISABLED")
+        marker = json.loads((repo / ".git/jflow.json").read_text())
+        self.assertEqual(marker, {"job": "j1", "ledger": str(self.ledger), "branch": "jflow/j1", "base": "origin/main"})
+        self.assertEqual(self.lines(), [])  # clone writes no ledger line
+
+    def test_fork_and_upstream(self):
+        fork = self.tmp / "fork.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", str(self.source), str(fork)], env=self.env, check=True)
+        repo = self.clone("j2", "--fork", str(fork), "--upstream", str(self.source))
+        self.assertEqual(self.git(repo, "remote", "get-url", "--push", "origin"), str(fork))
+        self.assertEqual(json.loads((repo / ".git/jflow.json").read_text())["base"], "upstream/main")
+
+    def test_refuses(self):
+        self.clone()
+        again = self.jflow("clone", "j1", "--source", str(self.source), "--base", "main",
+                           "--work-root", str(self.work_root), "--ledger", str(self.ledger))
+        self.assertEqual(again.returncode, 2)
+        self.assertIn("exists already", again.stderr)
+        bad = self.jflow("clone", "Bad Name", "--source", str(self.source), "--base", "main",
+                         "--work-root", str(self.work_root), "--ledger", str(self.ledger))
+        self.assertEqual(bad.returncode, 2)
+        self.assertFalse((self.work_root / "Bad Name").exists())
+
+
+class SubmitTest(JflowTest):
+    def setUp(self):
+        super().setUp()
+        self.repo = self.clone()
+        self.job = self.repo.parent
+        self.add("job.added", skip=["test"])
+
+    def test_pass_from_the_job_folder_and_from_the_repo(self):
+        commit = self.commit(self.repo)
+        result = self.jflow("submit", "--cmd", "test -f app.txt", cwd=self.job)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        verified = self.lines("verified")[-1]
+        self.assertEqual((verified["commit"], verified["status"], verified["by"]), (commit, "pass", "work"))
+        self.assertTrue(Path(verified["log"]).is_file())
+        self.assertEqual(self.lines("submitted")[-1]["commit"], commit)
+        self.assertEqual(self.jflow("submit", "--cmd", "true", cwd=self.repo).returncode, 0)
+
+    def test_no_command_is_recorded_as_skipped(self):
+        self.commit(self.repo)
+        self.assertEqual(self.jflow("submit", cwd=self.job).returncode, 0)
+        self.assertEqual(self.lines("verified")[-1]["status"], "skipped")
+
+    def test_basic_checks(self):
+        cases = []
+        (self.repo / "app.txt").write_text("dirty\n")
+        cases.append(("clean tree", self.jflow("submit", cwd=self.job)))
+        self.git(self.repo, "checkout", "--quiet", "--", "app.txt")
+        cases.append(("one commit", self.jflow("submit", cwd=self.job)))  # no commit yet
+        self.commit(self.repo)
+        self.commit(self.repo, text="three\n")
+        cases.append(("one commit", self.jflow("submit", cwd=self.job)))  # two commits
+        self.add("submit.reset")  # three failures in a row would close submit
+        self.git(self.repo, "switch", "--quiet", "-c", "other")
+        cases.append(("branch", self.jflow("submit", cwd=self.job)))
+        failed = self.lines("submit.failed")
+        self.assertEqual(len(failed), len(cases))
+        for (check, result), line in zip(cases, failed):
+            self.assertEqual((result.returncode, line["check"]), (1, check), result.stderr)
+        self.assertEqual(self.lines("submitted"), [])
+
+    def test_any_exit_but_zero_fails(self):
+        self.commit(self.repo)
+        for code in (1, 2):
+            result = self.jflow("submit", "--cmd", f"echo boom; exit {code}", cwd=self.job)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("boom", result.stderr)
+        self.assertEqual([line["check"] for line in self.lines("submit.failed")], ["verify", "verify"])
+
+    def test_timeout_fails(self):
+        self.commit(self.repo)
+        result = self.jflow("submit", "--cmd", "sleep 5", "--timeout", "1", cwd=self.job)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("timeout", Path(self.lines("submit.failed")[-1]["log"]).read_text())
+
+    def test_closes_after_three_failures_and_opens_after_a_reset(self):
+        self.commit(self.repo)
+        for _ in range(3):
+            self.assertEqual(self.jflow("submit", "--cmd", "false", cwd=self.job).returncode, 1)
+        blocked = self.lines("submit.blocked")
+        self.assertEqual(len(blocked), 1)
+        report = Path(blocked[0]["file"]).read_text()
+        self.assertEqual(report.count("check `verify`"), 3)
+        refused = self.jflow("submit", "--cmd", "true", cwd=self.job)
+        self.assertEqual(refused.returncode, 3)
+        self.assertEqual(len(self.lines("submit.failed")), 3)  # a refused submit is not counted
+        self.add("submit.reset")
+        self.assertEqual(self.jflow("submit", "--cmd", "true", cwd=self.job).returncode, 0)
+
+    def test_a_success_starts_the_count_again(self):
+        self.commit(self.repo)
+        for cmd, code in (("false", 1), ("false", 1), ("true", 0), ("false", 1), ("false", 1)):
+            self.assertEqual(self.jflow("submit", "--cmd", cmd, cwd=self.job).returncode, code)
+        self.assertEqual(self.lines("submit.blocked"), [])
+
+    def test_outside_a_working_copy(self):
+        result = self.jflow("submit", cwd=self.source)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no jflow working copy", result.stderr)
+
+
+class TestStepTest(JflowTest):
+    def setUp(self):
+        super().setUp()
+        self.repo = self.clone()
+        self.job = self.repo.parent
+        self.add("job.added", skip=[])
+
+    def lock(self, cmd="grep -q expected tests/test_a.txt"):
+        (self.repo / "tests").mkdir(exist_ok=True)
+        (self.repo / "tests/test_a.txt").write_text("expected\n")
+        result = self.jflow("submit", "--step", "test", "--cmd", cmd, "repo/tests/test_a.txt", cwd=self.job)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_work_waits_for_the_tests(self):
+        self.commit(self.repo)
+        result = self.jflow("submit", "--cmd", "true", cwd=self.job)
+        self.assertEqual(result.returncode, 4)
+        self.assertEqual(self.lines("submit.failed"), [])
+        self.add("test.skipped", reason="needs hardware")
+        self.assertEqual(self.jflow("submit", "--cmd", "true", cwd=self.job).returncode, 0)
+
+    def test_recorded_command_runs_and_wins_over_the_work_sessions_own(self):
+        self.lock()
+        lock = self.lines("tests.locked")[-1]
+        self.assertEqual((lock["by"], list(lock["files"])), ("test", ["tests/test_a.txt"]))
+        self.commit(self.repo)  # the commit holds the test file too
+        result = self.jflow("submit", "--cmd", "false", cwd=self.job)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.lines("verified")[-1]["cmd"], "grep -q expected tests/test_a.txt")
+
+    def test_changed_or_missing_test_file_fails(self):
+        self.lock(cmd="true")
+        (self.repo / "app.txt").write_text("two\n")
+        self.commit(self.repo, name="tests/test_a.txt", text="weakened\n")
+        self.assertEqual(self.jflow("submit", cwd=self.job).returncode, 1)
+        self.git(self.repo, "rm", "--quiet", "tests/test_a.txt")
+        self.git(self.repo, "commit", "--quiet", "--amend", "--no-edit")
+        self.assertEqual(self.jflow("submit", cwd=self.job).returncode, 1)
+        details = [line["detail"] for line in self.lines("submit.failed")]
+        self.assertIn("differs", details[0])
+        self.assertIn("not in the commit", details[1])
+        self.assertEqual([line["check"] for line in self.lines("submit.failed")], ["test files", "test files"])
+
+    def test_a_new_record_replaces_the_old_one(self):
+        self.lock(cmd="true")
+        (self.repo / "tests/test_a.txt").write_text("fixed by the test session\n")
+        self.assertEqual(self.jflow("submit", "--step", "test", "--cmd", "true", "tests/test_a.txt",
+                                    cwd=self.repo).returncode, 0)
+        self.commit(self.repo)
+        self.assertEqual(self.jflow("submit", cwd=self.job).returncode, 0)
+
+    def test_refuses_bad_test_files(self):
+        (self.repo / "empty.txt").write_text("\n")
+        for files in (["repo/empty.txt"], ["repo/none.txt"], [str(self.source / "app.txt")], []):
+            result = self.jflow("submit", "--step", "test", "--cmd", "true", *files, cwd=self.job)
+            self.assertEqual(result.returncode, 2, files)
+        self.assertEqual(self.jflow("submit", "--step", "test", "repo/app.txt", cwd=self.job).returncode, 2)
+        self.assertEqual(self.lines("tests.locked"), [])
+
+
+class StatusTest(JflowTest):
+    def test_receipts_and_counts(self):
+        repo = self.clone()
+        self.add("job.added", skip=["test"])
+        commit = self.commit(repo)
+        self.jflow("submit", "--cmd", "false", cwd=repo)
+        self.jflow("submit", "--cmd", "true", cwd=repo)
+        text = self.jflow("status", cwd=repo).stdout
+        self.assertIn("missing receipts: plan approval, work review approval", text)
+        self.assertIn("submit failures: 1 in all, 0 in a row", text)
+        self.assertIn(f"commit: {commit}  verify: pass", text)
+
+        self.add("submitted", by="plan", step="plan")
+        self.add("review.done", by="review", step="plan-review", round=1, verdict="changes")
+        self.add("submitted", by="plan", step="plan")
+        self.add("review.done", by="review", step="plan-review", round=2, verdict="approve")
+        self.add("review.done", by="review", step="work-review", round=1, verdict="approve", commit=commit)
+        with open(self.ledger, "a") as handle:
+            handle.write("not json\n[1]\n")
+        text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
+        self.assertIn("missing receipts: none", text)
+        self.assertIn("plan-review: 2 round(s): changes, approve", text)
+        self.assertIn("2 ledger line(s) could not be read", text)
+
+    def test_approval_of_another_commit_or_an_older_plan_does_not_count(self):
+        repo = self.clone()
+        self.add("job.added", skip=["test"])
+        old = self.commit(repo)
+        self.jflow("submit", cwd=repo)
+        self.add("review.done", by="review", step="plan-review", round=1, verdict="approve")
+        self.add("submitted", by="plan", step="plan")  # the plan changed after its approval
+        self.add("review.done", by="review", step="work-review", round=1, verdict="approve", commit=old)
+        self.commit(repo, text="three\n", amend=True)
+        self.jflow("submit", cwd=repo)
+        text = self.jflow("status", cwd=repo).stdout
+        self.assertIn("missing receipts: plan approval, work review approval", text)
+
+    def test_skipped_plan_and_unknown_job(self):
+        repo = self.clone()
+        self.add("job.added", skip=["plan", "test"])
+        self.assertIn("missing receipts: verified record, work review approval", self.jflow("status", cwd=repo).stdout)
+        self.assertEqual(self.jflow("status", "nope", "--ledger", str(self.ledger)).returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

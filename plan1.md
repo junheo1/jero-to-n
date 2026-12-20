@@ -198,9 +198,13 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 
   | 결과 | 동작 |
   |---|---|
-  | 기본 검사 실패, 검증 1 | 제출되지 않는다. work 세션이 같은 턴에서 고친다 |
+  | 기본 검사 실패, 검증 명령이 0이 아닌 값으로 끝남, 시간 초과 | 제출되지 않는다. work 세션이 같은 턴에서 고친다 |
   | 검증 0 | 제출된다. `verified{status: pass}` |
-  | 검증 2, 명령 없음 | 제출된다. `verified{status: unknown}` 또는 `skipped` |
+  | 명령 없음 | 제출된다. `verified{status: skipped}` |
+
+  처음에는 종료 값 2를 `unknown`으로 보고 제출시키기로 했는데, 1단계를 만들며 바꿨다. 검증 명령이 저장소의
+  테스트 명령 그대로라서 2가 실패를 뜻하는 도구가 있다 (`go test`의 빌드 실패, `pytest`의 실행 오류).
+  `unknown`은 jverify처럼 2를 "사람이 봐야 함"으로 쓰는 명령을 끼울 때 다시 넣는다.
   | 실패 3번 | 제출을 막고 실패 보고를 남긴다 (매번 실패한 검사, 마지막 출력). 아래 "한도와 질문" |
 
 - 출구 확인: `pr`은 `git push`와 `gh pr create`에서 훅이, `file`은 `jflow export`가 한다. `none`은 걸리는
@@ -261,6 +265,18 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | `check-exit` | push 훅 | 내보내려는 결과물에 플랜 승인, 검증 통과, 작업 리뷰 승인이 있는지 확인한다 |
   | `export` | work 세션 | `file` 출구. 확인한 뒤 지정한 경로로 복사한다 |
   | `status` | chief, 사용자 | 단계, 라운드 수, 남은 한도, 승인된 결과물, 빠진 영수증 |
+
+  1단계에서 정해진 세부 (`harness/jflow/jflow.py`):
+  - ledger의 줄은 `t`, `by`, `job`, `kind`를 갖는다 (v3의 `plan` 자리가 `job`).
+  - `clone`은 정책 파일을 읽지 않는다. 원본, base, fork는 chief가 인자로 준다. 표시 파일은
+    `repo/.git/jflow.json`이고 일 이름, ledger 경로, 브랜치(`jflow/<일>`), base를 담는다.
+  - test 세션은 `jflow submit --step test --cmd <명령> <파일...>`로 제출한다. 스크립트가 플랜 문서를
+    읽지 않으므로 파일과 명령은 세션이 인자로 주고, 플랜과 같은지는 리뷰가 본다.
+  - work의 `submit`이 쓰는 줄: 통과하면 `verified`와 `submitted`, 실패하면 `submit.failed`, 3번째 연속
+    실패에서 `submit.blocked`와 `out/submit-failures.md`. chief가 `submit.reset`을 적으면 다시 열린다.
+  - `submit`의 종료 값: 0 제출됨, 1 검사 실패, 3 연속 실패로 닫힘, 4 테스트가 아직 제출되지 않음.
+  - 리뷰의 `review.done` 줄은 `verdict`(`approve`, `changes`)를 갖고, 작업 리뷰는 본 `commit`도 적는다.
+  - 1단계까지 360줄이다. 추정(200~300줄에 클론 160줄)과 비슷하지만 500줄 한도까지 140줄이 남는다.
 
   다음 단계 결정, 세션 관리, 일반 ledger 줄 쓰기는 하지 않는다. 새 기능은 카드에 넣고 스크립트에는 두
   관문의 확인만 넣는다. 클론을 포함해 500줄을 넘으면 멈추고 다시 본다.
@@ -455,7 +471,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 
   | 단계 | 만드는 것 | 확인 방법 |
   |---|---|---|
-  | 1 | `jflow` 스크립트의 `clone`, `submit`, `status` | 임시 git 저장소로 자동 테스트 |
+  | 1 (만듦) | `jflow` 스크립트의 `clone`, `submit`, `status` | 임시 git 저장소로 자동 테스트 |
   | 2 | `check-exit`와 push 훅 연결, 표시 파일 | 자동 테스트 |
   | 3 | 역할 카드 4장(chief, plan, work, review), 흐름 카드 `code.md`, 정책 파일, 배포 스크립트에 설치 추가 | 테스트 홈에서 연습용 저장소로 실제 실행. 출구 `none` |
   | 4 | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |

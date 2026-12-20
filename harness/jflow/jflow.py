@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""jflow: the checks of the jflow work flow. It decides no next step and manages no session.
+
+  jflow clone JOB --source SRC --base B --work-root DIR --ledger FILE [--fork URL] [--upstream URL]
+      Make the working copy <work-root>/<JOB>/repo on branch jflow/<JOB>. origin becomes the fork;
+      without a fork its push address is DISABLED. upstream is added to fetch from. Writes the marker
+      .git/jflow.json (job, ledger, branch, base) and prints one JSON line.
+  jflow submit --step test --cmd CMD FILE...
+      The test session: record the hash of each test file and the command that runs them.
+  jflow submit [--cmd CMD] [--timeout SECONDS]
+      The work session: the submit gate. Checks the branch, a clean tree, one commit on the base and
+      that the recorded test files are unchanged, then runs the verify command (the recorded one;
+      --cmd only when no tests are recorded). On success appends `verified` and `submitted`.
+  jflow status [JOB] [--ledger FILE]
+      Step, review rounds, submit failures and the missing receipts of each job.
+
+submit and status find the job from the marker of the repository in the current folder or ./repo.
+Exit codes of submit: 0 submitted, 1 a check failed, 2 usage, 3 refused after LIMIT failures in a
+row (the chief decides what happens next), 4 the tests are not recorded yet.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+
+MARKER = "jflow.json"
+LIMIT = 3  # failed work submits in a row before submit refuses
+
+
+def die(message, code=2):
+    print(f"jflow: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def git(folder, *args, check=True, text=True):
+    """Run git in folder. Return stdout, or None when it fails and check is off."""
+    result = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=text)
+    if result.returncode != 0:
+        if check:
+            err = result.stderr if text else result.stderr.decode("utf-8", "replace")
+            die(f"git {' '.join(args)} failed: {err.strip()}", 1)
+        return None
+    return result.stdout.strip() if text else result.stdout
+
+
+# --- ledger ---------------------------------------------------------------------------------------
+
+def read_ledger(path):
+    """Return (lines as dicts, number of lines that could not be read)."""
+    lines, bad = [], 0
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for raw in handle:
+                if not raw.strip():
+                    continue
+                try:
+                    line = json.loads(raw)
+                except ValueError:
+                    bad += 1
+                    continue
+                if isinstance(line, dict) and "kind" in line and "job" in line:
+                    lines.append(line)
+                else:
+                    bad += 1
+    except FileNotFoundError:
+        pass
+    return lines, bad
+
+
+def append(path, by, job, kind, **fields):
+    line = {"t": now(), "by": by, "job": job, "kind": kind, **fields}
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def last(lines, kind, **match):
+    for line in reversed(lines):
+        if line["kind"] == kind and all(line.get(k) == v for k, v in match.items()):
+            return line
+    return None
+
+
+def skipped_steps(lines):
+    added = last(lines, "job.added") or {}
+    skipped = set(added.get("skip") or [])
+    if last(lines, "test.skipped"):
+        skipped.add("test")
+    return skipped
+
+
+def failures(lines):
+    """The failed work submits since the last successful submit or reset."""
+    found = []
+    for line in lines:
+        if line["kind"] == "submit.reset" or (line["kind"] == "submitted" and line.get("step") == "work"):
+            found = []
+        elif line["kind"] == "submit.failed":
+            found.append(line)
+    return found
+
+
+def receipts(lines, commit):
+    """The receipts the exit needs for this commit that the ledger does not have."""
+    missing = []
+    if "plan" not in skipped_steps(lines):
+        index = {id(line): n for n, line in enumerate(lines)}
+        plan = last(lines, "submitted", step="plan")
+        review = last(lines, "review.done", step="plan-review")
+        if not review or review.get("verdict") != "approve" or (plan and index[id(review)] < index[id(plan)]):
+            missing.append("plan approval")
+    if not commit or not last(lines, "verified", commit=commit):
+        missing.append("verified record")
+    review = last(lines, "review.done", step="work-review", commit=commit) if commit else None
+    if not review or review.get("verdict") != "approve":
+        missing.append("work review approval")
+    return missing
+
+
+# --- the job of the current folder ----------------------------------------------------------------
+
+def find_job():
+    """Return (repo folder, out folder, marker) of the job the current folder belongs to."""
+    for folder in (os.getcwd(), os.path.join(os.getcwd(), "repo")):
+        if not os.path.isdir(folder):
+            continue
+        top = git(folder, "rev-parse", "--show-toplevel", check=False)
+        if not top:
+            continue
+        path = os.path.join(git(top, "rev-parse", "--absolute-git-dir"), MARKER)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                marker = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        out = os.path.join(os.path.dirname(top), "out")
+        os.makedirs(out, exist_ok=True)
+        return top, out, marker
+    die("no jflow working copy here (run it in the job folder or in its repo)")
+
+
+# --- clone ----------------------------------------------------------------------------------------
+
+def clone(args):
+    if not args.job or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in args.job):
+        die(f"job name must be [a-z0-9-]: {args.job!r}")
+    folder = os.path.join(os.path.abspath(os.path.expanduser(args.work_root)), args.job, "repo")
+    if os.path.lexists(folder):
+        die(f"{folder} exists already")
+    os.makedirs(os.path.dirname(folder), exist_ok=True)
+    source = os.path.expanduser(args.source)
+    result = subprocess.run(["git", "clone", "--quiet", source, folder], capture_output=True, text=True)
+    if result.returncode != 0:
+        die(f"git clone failed: {result.stderr.strip()}", 1)
+    if args.fork:
+        git(folder, "remote", "set-url", "origin", args.fork)
+        git(folder, "fetch", "--quiet", "origin", args.base)
+    else:
+        git(folder, "remote", "set-url", "--push", "origin", "DISABLED")
+    if args.upstream:
+        git(folder, "remote", "add", "upstream", args.upstream)
+        git(folder, "fetch", "--quiet", "upstream", args.base)
+    base = f"upstream/{args.base}" if args.upstream else f"origin/{args.base}"
+    branch = f"jflow/{args.job}"
+    git(folder, "switch", "--quiet", "--no-track", "-c", branch, base)
+    marker = {"job": args.job, "ledger": os.path.abspath(os.path.expanduser(args.ledger)),
+              "branch": branch, "base": base}
+    with open(os.path.join(git(folder, "rev-parse", "--absolute-git-dir"), MARKER), "w", encoding="utf-8") as handle:
+        json.dump(marker, handle)
+    print(json.dumps({**marker, "folder": folder, "start": git(folder, "rev-parse", "HEAD")}))
+    return 0
+
+
+# --- submit ---------------------------------------------------------------------------------------
+
+def submit_tests(args, repo, marker):
+    if not args.cmd or not args.files:
+        die("submit --step test needs --cmd and the test files")
+    hashes = {}
+    for name in args.files:
+        path = os.path.realpath(os.path.join(os.getcwd(), name))
+        rel = os.path.relpath(path, os.path.realpath(repo))
+        if rel.startswith(".."):
+            die(f"{name} is outside the repository")
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+        except OSError as error:
+            die(f"cannot read {name}: {error}")
+        if not data.strip():
+            die(f"{name} is empty")
+        hashes[rel] = hashlib.sha256(data).hexdigest()
+    append(marker["ledger"], "test", marker["job"], "tests.locked", files=hashes, cmd=args.cmd)
+    print(f"recorded {len(hashes)} test file(s)")
+    return 0
+
+
+def basic_checks(repo, marker, lock):
+    """Return (name of the failed check, detail), or None when all pass."""
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch != marker["branch"]:
+        return "branch", f"on {branch}, expected {marker['branch']}"
+    dirty = git(repo, "status", "--porcelain")
+    if dirty:
+        return "clean tree", "uncommitted or untracked files:\n" + dirty
+    count = git(repo, "rev-list", "--count", f"{marker['base']}..HEAD")
+    if count != "1":
+        return "one commit", f"{count} commits on {marker['base']}, expected 1"
+    for name, digest in sorted((lock or {}).get("files", {}).items()):
+        data = git(repo, "show", f"HEAD:{name}", check=False, text=False)
+        if data is None:
+            return "test files", f"{name} is not in the commit"
+        if hashlib.sha256(data).hexdigest() != digest:
+            return "test files", f"{name} differs from what the test session recorded"
+    return None
+
+
+def run_verify(cmd, repo, out, timeout):
+    """Run the verify command. Return (passed, log path)."""
+    log = os.path.join(out, "verify-" + now().replace(":", "") + ".log")
+    with open(log, "w", encoding="utf-8") as handle:
+        handle.write(f"$ {cmd}\n")
+        handle.flush()
+        try:
+            code = subprocess.run(cmd, shell=True, cwd=repo, stdout=handle, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            code = f"timeout after {timeout}s"
+        handle.write(f"\n[exit: {code}]\n")
+    return code == 0, log
+
+
+def tail(path, lines=40):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return "".join(handle.readlines()[-lines:])
+    except OSError:
+        return ""
+
+
+def fail(marker, out, lines, check, detail, log=None):
+    append(marker["ledger"], "work", marker["job"], "submit.failed", check=check, detail=detail, log=log)
+    print(f"jflow: submit failed at check '{check}': {detail}", file=sys.stderr)
+    if log:
+        print(tail(log), file=sys.stderr)
+    failed = failures(lines) + [{"t": now(), "check": check, "detail": detail, "log": log}]
+    if len(failed) >= LIMIT:
+        report = os.path.join(out, "submit-failures.md")
+        with open(report, "w", encoding="utf-8") as handle:
+            handle.write(f"# Submit failures of {marker['job']}\n\n")
+            for n, line in enumerate(failed, 1):
+                handle.write(f"{n}. {line.get('t')} check `{line.get('check')}`: {line.get('detail')}"
+                             + (f" (log: {line['log']})" if line.get("log") else "") + "\n")
+            if log:
+                handle.write(f"\n## End of the last log\n\n```\n{tail(log)}```\n")
+        append(marker["ledger"], "work", marker["job"], "submit.blocked", file=report, failures=len(failed))
+        print(f"jflow: {len(failed)} failures in a row. Submit is closed: end your turn; the chief "
+              f"reads {report}.", file=sys.stderr)
+    return 1
+
+
+def submit(args):
+    repo, out, marker = find_job()
+    if args.step == "test":
+        return submit_tests(args, repo, marker)
+    lines = [line for line in read_ledger(marker["ledger"])[0] if line["job"] == marker["job"]]
+    if len(failures(lines)) >= LIMIT:
+        die(f"submit is closed after {LIMIT} failures in a row; the chief decides what happens next", 3)
+    lock = last(lines, "tests.locked")
+    if not lock and "test" not in skipped_steps(lines):
+        die("the test session has not recorded its tests yet; end your turn and wait for the chief", 4)
+    problem = basic_checks(repo, marker, lock)
+    if problem:
+        return fail(marker, out, lines, *problem)
+    cmd = lock["cmd"] if lock else args.cmd
+    commit = git(repo, "rev-parse", "HEAD")
+    status, log = "skipped", None
+    if cmd:
+        passed, log = run_verify(cmd, repo, out, args.timeout)
+        if not passed:
+            return fail(marker, out, lines, "verify", f"`{cmd}` did not exit 0", log)
+        status = "pass"
+    append(marker["ledger"], "work", marker["job"], "verified", step="work", commit=commit, status=status,
+           cmd=cmd, log=log)
+    append(marker["ledger"], "work", marker["job"], "submitted", step="work", commit=commit)
+    print(f"submitted {commit} (verify: {status})")
+    return 0
+
+
+# --- status ---------------------------------------------------------------------------------------
+
+def status(args):
+    ledger = args.ledger or find_job()[2]["ledger"]
+    lines, bad = read_ledger(os.path.expanduser(ledger))
+    jobs = []
+    for line in lines:
+        if line["job"] != "*" and line["job"] not in jobs:
+            jobs.append(line["job"])
+    if args.job:
+        jobs = [job for job in jobs if job == args.job] or die(f"no job {args.job} in {ledger}")
+    for job in jobs:
+        own = [line for line in lines if line["job"] == job]
+        submitted = last(own, "submitted", step="work")
+        commit = submitted["commit"] if submitted else None
+        verified = last(own, "verified", commit=commit) if commit else None
+        rounds = {}
+        for line in own:
+            if line["kind"] == "review.done":
+                rounds.setdefault(line.get("step"), []).append(line.get("verdict"))
+        closed = last(own, "job.closed")
+        print(f"{job}: " + (f"closed ({closed.get('reason')})" if closed else f"last {own[-1]['kind']}"
+                            + (f" {own[-1]['step']}" if own[-1].get("step") else "")))
+        for step, verdicts in rounds.items():
+            print(f"  {step}: {len(verdicts)} round(s): {', '.join(str(v) for v in verdicts)}")
+        print(f"  submit failures: {sum(1 for line in own if line['kind'] == 'submit.failed')} in all, "
+              f"{len(failures(own))} in a row (limit {LIMIT})")
+        print(f"  commit: {commit or '-'}  verify: {verified['status'] if verified else '-'}")
+        missing = receipts(own, commit)
+        print("  missing receipts: " + (", ".join(missing) if missing else "none"))
+    if bad:
+        print(f"{bad} ledger line(s) could not be read")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="jflow", description="The checks of the jflow work flow.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("clone", help="make the working copy of a job")
+    p.add_argument("job")
+    p.add_argument("--source", required=True, help="repository to clone (a local one is only read)")
+    p.add_argument("--base", required=True, help="base branch")
+    p.add_argument("--work-root", required=True)
+    p.add_argument("--ledger", required=True)
+    p.add_argument("--fork")
+    p.add_argument("--upstream")
+    p.set_defaults(run=clone)
+    p = commands.add_parser("submit", help="the submit gate")
+    p.add_argument("--step", choices=("work", "test"), default="work")
+    p.add_argument("--cmd")
+    p.add_argument("--timeout", type=int, default=3600)
+    p.add_argument("files", nargs="*")
+    p.set_defaults(run=submit)
+    p = commands.add_parser("status", help="where each job stands")
+    p.add_argument("job", nargs="?")
+    p.add_argument("--ledger")
+    p.set_defaults(run=status)
+    args = parser.parse_args(argv)
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

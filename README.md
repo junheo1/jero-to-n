@@ -63,5 +63,5 @@ Because the home folders are links, the programs write chats, caches and the Cod
 ## Test
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py
 ```

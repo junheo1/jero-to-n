@@ -63,5 +63,5 @@ scripts/deploy.sh --apply  # 실제로 적용한다
 ## 시험
 
 ```sh
-python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py
+python3 -m unittest tests/test_deploy.py tests/test_merge_codex_config.py tests/jflow/test_jflow.py
 ```
