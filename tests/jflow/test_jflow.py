@@ -68,6 +68,9 @@ class CloneTest(JflowTest):
         marker = json.loads((repo / ".git/jflow.json").read_text())
         self.assertEqual(marker, {"job": "j1", "ledger": str(self.ledger), "branch": "jflow/j1", "base": "origin/main"})
         self.assertEqual(self.lines(), [])  # clone writes no ledger line
+        settings = json.loads((repo.parent / ".claude/settings.json").read_text())
+        self.assertEqual(settings, {"worktree": {"bgIsolation": "none"}})
+        self.assertEqual(self.git(repo, "status", "--porcelain"), "")
 
     def test_fork_and_upstream(self):
         fork = self.tmp / "fork.git"
@@ -269,10 +272,15 @@ class StatusTest(JflowTest):
 
         self.add("pr.opened", by="work", url="https://example.invalid/pr/1", commit=commit)
         text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
-        self.assertIn("  pr: https://example.invalid/pr/1\n", text)
+        self.assertIn("  pr: https://example.invalid/pr/1  ci: -\n", text)
+        self.add("ci", result="fail", commit=commit, checks=["test"])
+        self.add("ci", result="pass", commit=commit)
+        self.assertIn("pr/1  ci: pass\n", self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout)
         self.add("pr.opened", by="work", url="https://example.invalid/pr/1", commit="0" * 40)
         text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
-        self.assertIn("pr: https://example.invalid/pr/1  (of an older commit)", text)
+        self.assertIn("pr: https://example.invalid/pr/1  (of an older commit)  ci: -", text)
+        self.add("pr.updated", by="work", url="https://example.invalid/pr/1", commit=commit)
+        self.assertIn("pr/1  ci: pass\n", self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout)
 
     def test_approval_of_another_commit_or_an_older_plan_does_not_count(self):
         repo = self.clone()

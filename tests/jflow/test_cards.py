@@ -57,7 +57,7 @@ class CardsTest(unittest.TestCase):
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
         self.assertEqual(set(policy["roles"]), {"plan", "test", "work", "review"})
-        for key in ("stall_minutes", "max_review_rounds", "max_restarts"):
+        for key in ("stall_minutes", "max_review_rounds", "max_restarts", "ci_wait_minutes", "max_ci_fixes"):
             self.assertIsInstance(policy[key], int)
 
     def test_links_into_the_settings_folder(self):

@@ -482,7 +482,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 4 (만듦) | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |
   | 5 (만듦) | test 단계: `jflow-test` 카드, 플랜 세 절, test와 work 동시 실행 | 실제 실행 |
   | 6 (만듦) | 한도와 질문: 멈춤 감지, 플랜으로 돌려보내기, 질문 분류, 단계 생략 | 일부러 실패하는 과제로 실제 실행 |
-  | 7 | PR 이후: CI 고리, `feedback`, `rebase` | CI가 있는 연습용 저장소 |
+  | 7 (만듦) | PR 이후: CI 고리, `feedback`, `rebase` | CI가 있는 연습용 저장소 |
   | 8 | `research` 흐름: `research.md`, `export` | 실제 실행. 출구 `file` |
   | 9 | `status --stats` | 앞 단계에서 쌓인 ledger |
   | 10 | nodes | 회사에서 |
@@ -567,6 +567,31 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
 - 확인하지 못한 것: 30분 무응답으로 멈춤을 감지하는 경로(세션이 사라진 경우만 봄), 다시 시작 한도,
   제출 3번 실패, 플랜을 실제로 고쳐 다시 도는 경로, 사소한 질문에 chief가 답하는 경로, 테스트에 대한
   이의, 리뷰가 테스트를 지적하는 라운드, 플랜 생략과 테스트 생략, pause/resume, handoff.
+
+### 7단계에서 정해진 세부 (2026-12-20)
+
+- chief는 `pr.opened`와 `pr.updated` 뒤마다 `gh pr checks --watch`로 기다리고 `ci{result}`를 적는다. 기다리는
+  시간과 고치는 횟수는 정책 파일의 `ci_wait_minutes`(60), `max_ci_fixes`(2)다.
+- 고치는 고리의 기록: chief가 `out/ci-<n>.md`(실패한 검사, 로그 끝, 원인)와 `ci.fix`를 쓰고 work를 깨운다.
+  다시 돌리기는 `ci.rerun`, base 탓은 `ci.noted`. 다시 돌리기는 커밋마다 한 번이다.
+- PR이 이미 있으면 work는 push만 하고 `pr.updated`를 적는다. PR 본문은 work가 고치지 않고, 바뀐 글을
+  `out/pr-body.md`에 써 둔다.
+- `feedback`: chief가 댓글을 `out/feedback-<n>.md`에 인용으로 옮기고 분류한다. work가 `out/replies-<n>.md`에
+  답글 초안을 쓴다. `rebase`: work가 rebase하고 제출, 작업 리뷰를 다시 받는다. `scope`: 옛 명세를
+  `spec-<n>.md`로 두고 플랜부터 다시 돈다.
+- `jflow status`의 PR 줄에 CI 결과가 붙는다.
+- **백그라운드 세션의 편집 제한**: Claude Code는 백그라운드 세션이 git 저장소의 파일을 편집 도구로 고치는 것을
+  막는다(먼저 worktree를 만들라고 함). jflow는 일마다 클론을 따로 두므로 이 보호가 필요 없다. `jflow clone`이
+  일 폴더에 `.claude/settings.json`(`worktree.bgIsolation: none`)을 쓴다. 저장소 안이 아니라 일 폴더라서
+  커밋에 섞이지 않고, 그 일의 세션에만 적용된다. 전역 설정은 건드리지 않았다. 실제 세션에서 통했다.
+- 실제 실행(연습용 저장소에 CI를 넣음):
+  - PR을 연 뒤 CI를 기다렸고, 네트워크 오류처럼 실패하는 검사를 "흔들리는 검사"로 가려 그 검사만 다시
+    돌려 통과시켰다. 두 번(첫 PR, 다시 push한 뒤).
+  - `rebase` 명령: work가 rebase하고 제출, 작업 리뷰 2라운드 승인, push, `pr.updated`, CI 통과.
+  - 편집 제한에 걸린 work는 셸로 돌아가지 않고 질문을 냈고, chief는 중요한 질문으로 분류하고 버그로 적었다.
+- 확인하지 못한 것: "이 변경 탓"인 CI 실패를 고치는 고리. 두 번 시도했는데 plan이 CI 설정을 미리 읽고
+  피했고, work가 rebase하면서 새 검사를 알아채 미리 고쳤다. `feedback`, `scope`, base 탓과 CI 자체 문제의
+  분류, PR이 머지되면 일이 닫히는 것도 아직이다.
 
 ### 정하지 않은 것
 

@@ -4,7 +4,8 @@
   jflow clone JOB --source SRC --base B --work-root DIR --ledger FILE [--fork URL] [--upstream URL]
       Make the working copy <work-root>/<JOB>/repo on branch jflow/<JOB>. origin becomes the fork;
       without a fork its push address is DISABLED. upstream is added to fetch from. Writes the marker
-      .git/jflow.json (job, ledger, branch, base) and prints one JSON line. Refuses a folder that
+      .git/jflow.json (job, ledger, branch, base), a .claude/settings.json in the job folder that lets
+      background sessions edit this copy, and prints one JSON line. Refuses a folder that
       exists; when git fails (a fork that cannot be fetched), the half-made folder stays for a look.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
@@ -190,6 +191,13 @@ def clone(args):
               "branch": branch, "base": base}
     with open(os.path.join(git(folder, "rev-parse", "--absolute-git-dir"), MARKER), "w", encoding="utf-8") as handle:
         json.dump(marker, handle)
+    # Claude Code refuses file edits of a background session in a shared checkout. This copy belongs to
+    # one job, so the guard is switched off for sessions that start in the job folder, outside repo/.
+    settings = os.path.join(os.path.dirname(folder), ".claude", "settings.json")
+    if not os.path.exists(settings):
+        os.makedirs(os.path.dirname(settings), exist_ok=True)
+        with open(settings, "w", encoding="utf-8") as handle:
+            json.dump({"worktree": {"bgIsolation": "none"}}, handle)
     print(json.dumps({**marker, "folder": folder, "start": git(folder, "rev-parse", "HEAD")}))
     return 0
 
@@ -373,7 +381,10 @@ def status(args):
             print("  questions waiting for the user: " + ", ".join(waiting))
         opened = last(own, "pr.opened")
         if opened:
-            print(f"  pr: {opened.get('url')}" + ("" if opened.get("commit") == commit else "  (of an older commit)"))
+            pushed = last(own, "pr.updated") or opened
+            ci = last(own, "ci", commit=pushed.get("commit"))
+            print(f"  pr: {opened.get('url')}" + ("" if pushed.get("commit") == commit else "  (of an older commit)")
+                  + f"  ci: {ci.get('result') if ci else '-'}")
     if bad:
         print(f"{bad} ledger line(s) could not be read")
     return 0
