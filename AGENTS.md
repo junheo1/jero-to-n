@@ -3,3 +3,4 @@
 - Documents for people to read, such as result reports, get two versions: English (`x.md`) and Korean (`x.ko.md`).
 - Commands skipped by the guard hooks are recorded in `~/.local/state/harness/skipped/`. Read it when the user asks what was skipped.
 - Things not yet checked are listed in `to-check.md`. Add an item when something cannot be checked here, and delete it once it is checked.
+- Problems found but not yet fixed are listed in `bugs.md`. Add an item with how to reproduce it, and delete it once it is fixed.

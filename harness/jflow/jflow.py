@@ -24,8 +24,9 @@
       verified record and the work review approval of the commit (default: the tip of the job's
       branch) and the job was registered with that exit; exit 1 and the list of what is missing
       otherwise. A folder that is no jflow working copy passes.
-  jflow status [JOB] [--ledger FILE]
-      Step, review rounds, submit failures and the missing receipts of each job.
+  jflow status [JOB] [--ledger FILE] [--stats]
+      Step, review rounds, submit failures and the missing receipts of each job. --stats: the numbers
+      of all jobs (reviews first), from jflow_stats.py.
 
 submit and status find the job from the marker of the repository in the current folder or ./repo.
 Exit codes of submit: 0 submitted, 1 a check failed, 2 usage, 3 refused after LIMIT failures in a
@@ -406,6 +407,9 @@ def check_exit(args):
 def status(args):
     ledger = args.ledger or find_job()[2]["ledger"]
     lines, bad = read_ledger(os.path.expanduser(ledger))
+    if args.stats:
+        import jflow_stats  # beside this file; the numbers of all jobs
+        return print(jflow_stats.report(lines, bad, args.job)) or 0
     jobs = []
     for line in lines:
         if line["kind"] == "job.added" and line["job"] not in jobs:  # a broken line makes no job
@@ -486,6 +490,7 @@ def main(argv=None):
     p = commands.add_parser("status", help="where each job stands")
     p.add_argument("job", nargs="?")
     p.add_argument("--ledger")
+    p.add_argument("--stats", action="store_true")
     p.set_defaults(run=status)
     args = parser.parse_args(argv)
     return args.run(args)

@@ -56,7 +56,7 @@ Then append to the ledger (for `work-review` with the commit you reviewed; for `
 leave `commit` out):
 
 ```
-python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),**d};print(json.dumps(d))' '{"by":"review","job":"<job>","kind":"review.done","step":"<step>","round":<round>,"verdict":"<approve|changes>","commit":"<full sha>","targets":["work"],"file":"out/review-<plan|work>-<round>.md"}' >> <ledger>
+python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),**d};print(json.dumps(d))' '{"by":"review","job":"<job>","kind":"review.done","step":"<step>","round":<round>,"verdict":"<approve|changes>","high":<number of High points>,"commit":"<full sha>","targets":["work"],"file":"out/review-<plan|work>-<round>.md"}' >> <ledger>
 ```
 
 `targets`: only in a work review that says `changes`: who has a High point, `"work"`, `"test"`

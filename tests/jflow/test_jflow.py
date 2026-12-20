@@ -417,5 +417,92 @@ class ResearchTest(JflowTest):
         self.assertEqual(self.jflow("export", str(self.dest), cwd=repo).returncode, 2)
 
 
+class StatsTest(JflowTest):
+    def stats(self, *args):
+        result = self.jflow("status", "--stats", "--ledger", str(self.ledger), *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def line(self, minute, kind, job, by="chief", **fields):
+        with open(self.ledger, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"t": f"2026-01-01T00:{minute:02d}:00Z", "by": by, "job": job, "kind": kind,
+                                     **fields}) + "\n")
+
+    def test_counts_reviews_people_and_loops(self):
+        # a: approved at once, exported, nobody involved.
+        self.line(0, "job.added", "a", flow="research", type="web", exit=["file"])
+        self.line(0, "step.started", "a", step="plan", round=1)
+        self.line(2, "submitted", "a", by="plan", step="plan")
+        self.line(2, "step.started", "a", step="plan-review", round=1)
+        self.line(3, "review.done", "a", by="review", step="plan-review", round=1, verdict="approve")
+        self.line(3, "step.started", "a", step="work", round=1)
+        self.line(7, "verified", "a", by="work", step="work", commit="sha256:1", status="skipped")
+        self.line(7, "submitted", "a", by="work", step="work", commit="sha256:1")
+        self.line(7, "step.started", "a", step="work-review", round=1)
+        self.line(9, "review.done", "a", by="review", step="work-review", round=1, verdict="approve")
+        self.line(10, "exported", "a", by="work", dest="/x", commit="sha256:1")
+        self.line(10, "job.closed", "a", reason="done")
+        # b: two plan rounds, three work rounds (work twice, test once), a question, a restart, a pull request.
+        self.line(0, "job.added", "b", flow="code", type="fix", exit=["pr"])
+        self.line(1, "review.done", "b", by="review", step="plan-review", round=1, verdict="changes", high=2)
+        self.line(2, "review.done", "b", by="review", step="plan-review", round=2, verdict="approve")
+        self.line(3, "question", "b", by="work", n=1, to="user", file="q")
+        self.line(8, "answer", "b", n=1, file="a", **{"from": "user"})
+        self.line(9, "question", "b", by="work", n=2, to="user", file="q")
+        self.line(9, "answer", "b", n=2, file="a", **{"from": "chief"})
+        self.line(9, "question", "b", by="work", n=3, to="test", criterion="C1", file="q")
+        self.line(10, "submit.failed", "b", by="work", check="verify")
+        self.line(11, "session.restarted", "b", step="work", reason="gone")
+        self.line(12, "verified", "b", by="work", step="work", commit="c1", status="pass")
+        self.line(13, "review.done", "b", by="review", step="work-review", round=1, verdict="changes", high=3,
+                  targets=["work"])
+        self.line(14, "review.done", "b", by="review", step="work-review", round=2, verdict="changes",
+                  targets=["work", "test"])
+        self.line(15, "review.done", "b", by="review", step="work-review", round=3, verdict="approve")
+        self.line(20, "pr.opened", "b", by="work", url="u", commit="c1")
+        self.line(21, "ci", "b", result="fail", commit="c1", checks=["t"])
+        self.line(22, "ci.fix", "b", n=1, cause="this change", file="f")
+        self.line(23, "pr.updated", "b", by="work", url="u", commit="c2")
+        self.line(24, "feedback", "b", n=1, comments=4, file="f")
+        # c: still running; d: stopped at a limit after a return to the plan.
+        self.line(0, "job.added", "c", flow="code", type="fix", exit=["none"])
+        self.line(0, "job.added", "d", flow="code", type="fix", exit=["none"])
+        self.line(5, "plan.returned", "d", reason="review limit", file="r")
+        self.line(6, "job.stopped", "d", reason="plan kept", file="s")
+        with open(self.ledger, "a") as handle:
+            handle.write("broken\n")
+
+        text = self.stats()
+        self.assertIn("jobs: 4 in the ledger, 3 counted, 1 still open", text)
+        rows = {line.split()[0]: line.split() for line in text.split("Reviews by flow and type")[0].splitlines()
+                if line.startswith("  ") and "group" not in line}
+        # group, jobs, plan 1st ok, work 1st ok, median plan rounds, median work rounds, no person, minutes
+        self.assertEqual(rows["research"], ["research", "1", "1/1", "(100%)", "1/1", "(100%)", "1", "1", "1/1", "(100%)", "10"])
+        self.assertEqual(rows["code"], ["code", "2", "0/1", "(0%)", "0/1", "(0%)", "2", "3", "0/2", "(0%)", "13"])
+        self.assertIn("code / fix", text)
+        self.assertIn("by who had to fix: plan 2, work 4, test 1, unknown 0", text)
+        self.assertIn("1/3 (33%) jobs reached their exit with no person", text)
+        self.assertIn("questions to the user 2, stops at a limit 1, user commands on the way 2, minutes waiting for "
+                      "answers 5", text)
+        self.assertIn("Assumed by chief: 1 answers", text)
+        self.assertIn("failed submits 1, restarts 1, returns to the plan 1, objections to tests 1", text)
+        self.assertIn("plan 2, plan-review 1, work 4, work-review 2", text)
+        self.assertIn("verify pass 1, skipped 1", text)
+        self.assertIn("CI failures 1, reruns 0, CI fixes 1, feedback 1 (4 comments), pushes again 1", text)
+        self.assertIn("  c: code/fix, open, no review yet, running", text)
+        self.assertIn("  d: code/fix, stopped, no review yet, 6 min", text)
+        self.assertIn("1 ledger line(s) could not be read", text)
+
+    def test_one_job_and_an_empty_ledger(self):
+        self.assertIn("jobs: 0 in the ledger", self.stats())
+        self.line(0, "job.added", "a", flow="code", type="feature", exit=["none"])
+        self.line(0, "job.added", "b", flow="code", type="feature", exit=["none"])
+        self.line(4, "job.closed", "b", reason="cancelled")
+        text = self.stats("b")
+        self.assertIn("jobs: 1 in the ledger, 1 counted", text)
+        self.assertIn("0/1 (0%) jobs reached their exit", text)
+        self.assertNotIn("  a:", text)
+
+
 if __name__ == "__main__":
     unittest.main()

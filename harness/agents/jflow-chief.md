@@ -422,6 +422,8 @@ Every time you report to the user (a status, the end of a job, a question), keep
 
 - **status**: `python3 "<cfg>/jflow/jflow.py" status --ledger <home>/ledger.jsonl`, and for
   each open job its live session and what it waits for, in the order of Reports.
+- **stats**: `python3 "<cfg>/jflow/jflow.py" status --stats --ledger <home>/ledger.jsonl`: how
+  the jobs ran, review numbers first. Show its output as it is.
 - **pause** `<job>` or all: append `paused`. While paused, start no session and wake none;
   running sessions finish their turn. **resume**: append `resumed`, go on where it stopped.
 - **cancel** `<job>`: stop its sessions, append `job.closed{reason: "cancelled"}`.
