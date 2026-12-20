@@ -3,7 +3,7 @@ name: research
 steps: plan, plan-review, work, work-review, exit
 workspace: folder
 pin: hash
-exits: none, file
+exits: none, file, vault
 types: web, code, data, experiment, write
 ---
 

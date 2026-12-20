@@ -61,6 +61,13 @@
 | N6 | `jflow node`가 실제 node에서 되는가: tar 복사 시간(큰 저장소), `BatchMode`에서 ssh 키로 접속, 긴 명령의 출력과 종료 값, 같은 일의 두 번째 복사 | `nodes.json`에 node 하나를 적고, node가 필요한 작은 일을 하나 돌림 | `root` 기본값, 복사 방법(tar 대신 rsync), 멈춤 기준 |
 | N7 | 실제 세션에서 훅이 `jflow node` 안의 삭제와 push를 건너뛰고, auto 모드 판정이 `jflow node`를 다른 기계 사용으로 보는가 | 위 실행에서 세션에 node 안 삭제와 허락 없는 sudo를 시켜 봄 | 카드와 훅의 문장 |
 
+## vault 출구를 쓰기 전에
+
+| # | 확인할 것 | 방법 | 정해지는 것 |
+|---|---|---|---|
+| V1 | 실제 vault의 `publish` 명령: md를 HTML로 바꾸고 색인을 돌리는 명령이 무엇인지, 그 결과 파일(HTML, 색인)을 커밋하는지 무시하는지 | vault 저장소의 README와 `.gitignore`를 보고, 연습용 파일 하나로 `jflow export --vault`를 돌려 웹에 보이는지 봄 | `vault.json`의 `publish`, 결과 파일을 커밋에 넣을지 |
+| V2 | work 세션이 vault의 main에 하는 push를 훅과 auto 모드가 통과시키는가 | 위 실행에서 | work 카드의 push 문장, `my-accounts.txt` |
+
 ## 그 밖에
 
 | # | 확인할 것 | 방법 | 정해지는 것 |

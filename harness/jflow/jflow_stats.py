@@ -7,7 +7,7 @@ import datetime
 import statistics
 
 USER_COMMANDS = ("paused", "resumed", "rebase", "feedback", "scope.changed")
-ENDS = ("job.closed", "job.stopped", "pr.opened", "exported")
+ENDS = ("job.closed", "job.stopped", "pr.opened", "exported", "vault.pushed")
 
 
 def when(line):
@@ -51,7 +51,9 @@ def measure(own):
     commands = sum(1 for line in own if line["kind"] in USER_COMMANDS) + len(by_user) \
         + (1 if closed and closed.get("reason") == "cancelled" else 0)
     stopped = sum(1 for line in own if line["kind"] == "job.stopped")
-    left = any(line["kind"] in ("pr.opened", "exported") for line in own) \
+    # A vault export has left only once its push is recorded.
+    left = any(line["kind"] == "pr.opened" or (line["kind"] == "exported" and "vault" not in line)
+               or line["kind"] == "vault.pushed" for line in own) \
         or bool(closed and closed.get("reason") in ("done", "plan only", "merged"))
     waited = [minutes(q, a) for q in asked for a in by_user if a.get("n") == q.get("n")]
     steps = {}

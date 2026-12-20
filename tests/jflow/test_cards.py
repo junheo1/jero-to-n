@@ -66,7 +66,7 @@ class CardsTest(unittest.TestCase):
 
     def test_research_flow_card(self):
         fields, body = front_matter(JFLOW / "flows/research.md")
-        self.assertEqual((fields["name"], fields["pin"], fields["exits"]), ("research", "hash", "none, file"))
+        self.assertEqual((fields["name"], fields["pin"], fields["exits"]), ("research", "hash", "none, file, vault"))
         self.assertNotIn("test", fields["steps"])
         for section in ("plan", "work", "review", "report"):
             self.assertIn(f"\n## {section}\n", body)

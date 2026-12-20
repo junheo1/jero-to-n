@@ -442,6 +442,144 @@ class ResearchTest(JflowTest):
         self.assertEqual(self.jflow("export", str(self.dest), cwd=repo).returncode, 2)
 
 
+class VaultTest(JflowTest):
+    """The exit vault: commit the approved result into a vault working copy."""
+    approve = ResearchTest.approve
+
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.jflow("open", "r1", "--work-root", str(self.work_root), "--ledger",
+                                    str(self.ledger)).returncode, 0)
+        self.folder = self.work_root / "r1"
+        self.add("job.added", job="r1", exit=["vault"], skip=[])
+        self.vault = self.tmp / "vault"
+        self.vault.mkdir()
+        self.git(self.vault, "init", "--quiet", "-b", "main")
+        (self.vault / "index.md").write_text("# Vault\n")
+        self.git(self.vault, "add", "-A")
+        self.git(self.vault, "commit", "--quiet", "-m", "start")
+        self.config({"repo": str(self.vault), "branch": "main", "publish": "echo published > site.html"})
+        (self.folder / "out/result.md").write_text("# Answer\n")
+        self.jflow("submit", cwd=self.folder)
+        self.pin = self.lines("submitted")[-1]["commit"]
+
+    def config(self, data):
+        (self.tmp / "vault.json").write_text(json.dumps(data))
+
+    def export(self, *args):
+        return self.jflow("export", "--vault", *args, cwd=self.folder)
+
+    def test_commits_the_approved_file_alone_and_publishes(self):
+        refused = self.export("notes/answer.md")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("work review approval", refused.stderr)
+        self.approve(self.pin)
+        result = self.export("notes/answer.md")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("git -C", result.stdout)
+        self.assertEqual((self.vault / "notes/answer.md").read_text(), "# Answer\n")
+        self.assertEqual(self.git(self.vault, "log", "--format=%s", "-1"), "r1: add notes/answer.md")
+        self.assertEqual(self.git(self.vault, "show", "--name-only", "--format=", "HEAD"), "notes/answer.md")
+        self.assertEqual((self.vault / "site.html").read_text(), "published\n")
+        line = self.lines("exported")[-1]
+        self.assertEqual((line["commit"], line["published"], line["vault_commit"]),
+                         (self.pin, "pass", self.git(self.vault, "rev-parse", "HEAD")))
+        # The untracked file publish wrote does not block the next export.
+        self.assertIn("exists", self.export("notes/answer.md").stderr)
+        again = self.export("notes/answer.md", "--replace")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertIn("missing receipts: none", self.jflow("status", "r1", "--ledger", str(self.ledger)).stdout)
+
+    def test_refuses_a_vault_that_is_not_ready(self):
+        self.approve(self.pin)
+        (self.vault / "index.md").write_text("changed\n")
+        self.assertIn("without changes of its own", self.export("a.md").stderr)
+        self.git(self.vault, "checkout", "--quiet", "--", "index.md")
+        self.git(self.vault, "switch", "--quiet", "-c", "other")
+        self.assertIn("on its branch main (it is on other)", self.export("a.md").stderr)
+        self.git(self.vault, "switch", "--quiet", "main")
+        for path in ("../outside.md", "/tmp/x.md", ".git/x.md", "a/../../x.md"):
+            with self.subTest(path):
+                result = self.export(path)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("inside the vault", result.stderr)
+        self.add("job.added", job="r1", exit=["file"], skip=[])
+        self.assertIn("exit 'vault' registered", self.export("a.md").stderr)
+        self.assertFalse((self.vault / "a.md").exists())
+
+    def test_a_failed_publish_keeps_the_commit(self):
+        self.approve(self.pin)
+        self.config({"repo": str(self.vault), "branch": "main", "publish": "exit 3"})
+        result = self.export("a.md")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.lines("exported")[-1]["published"], "fail (exit 3)")
+        self.assertEqual(self.git(self.vault, "log", "--format=%s", "-1"), "r1: add a.md")
+
+    def test_refuses_links_folders_and_ignored_paths(self):
+        self.approve(self.pin)
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (self.vault / "link").symlink_to(outside)
+        (self.vault / "f.md").symlink_to(outside / "victim.txt")
+        (self.vault / "d").mkdir()
+        (self.vault / ".gitignore").write_text("secret/\n")
+        self.git(self.vault, "add", "-A")
+        self.git(self.vault, "commit", "--quiet", "-m", "links")
+        for path in ("link/x.md", "f.md"):
+            with self.subTest(path):
+                result = self.export(path, "--replace")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("through no symbolic link", result.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertIn("is a folder", self.export("d", "--replace").stderr)
+        result = self.export("secret/x.md")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is ignored", result.stderr)
+        self.assertFalse((self.vault / "secret").exists())
+
+    def test_a_failed_commit_leaves_the_vault_as_it_was(self):
+        self.approve(self.pin)
+        hook = self.vault / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        for path, replace in (("new.md", ()), ("index.md", ("--replace",))):
+            with self.subTest(path):
+                result = self.export(path, *replace)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("the vault is as it was", result.stderr)
+                self.assertEqual(self.git(self.vault, "status", "--porcelain"), "")
+        self.assertEqual((self.vault / "index.md").read_text(), "# Vault\n")
+        self.assertFalse(self.lines("exported"))
+        hook.unlink()
+        self.assertEqual(self.export("new.md").returncode, 0)
+
+    def test_a_failed_publish_says_not_to_push_and_the_job_has_not_left(self):
+        self.approve(self.pin)
+        self.config({"repo": str(self.vault), "branch": "main", "publish": "exit 3"})
+        result = self.export("a.md")
+        self.assertIn("Do not push", result.stderr)
+        self.assertNotIn("Push it", result.stdout)
+        self.assertIn("0/1", self.jflow("status", "--stats", "--ledger", str(self.ledger)).stdout)
+        self.add("vault.pushed", job="r1", by="work", commit="abc")
+        self.assertIn("1/1", self.jflow("status", "--stats", "--ledger", str(self.ledger)).stdout)
+
+    def test_the_push_command_quotes_the_path(self):
+        self.approve(self.pin)
+        spaced = self.tmp / "my vault"
+        self.vault.rename(spaced)
+        self.config({"repo": str(spaced), "branch": "main"})
+        result = self.export("a.md")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"git -C '{spaced}' push origin main", result.stdout)
+
+    def test_needs_the_vault_file(self):
+        self.approve(self.pin)
+        (self.tmp / "vault.json").unlink()
+        self.assertIn("needs", self.export("a.md").stderr)
+        self.config({"repo": str(self.vault)})
+        self.assertIn('"repo" and "branch"', self.export("a.md").stderr)
+
+
 class StatsTest(JflowTest):
     def stats(self, *args):
         result = self.jflow("status", "--stats", "--ledger", str(self.ledger), *args)

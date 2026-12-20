@@ -12,9 +12,8 @@
   jflow open JOB --work-root DIR --ledger FILE
       A job without a repository (the research flow): make <work-root>/<JOB>/out and the marker
       <work-root>/<JOB>/jflow.json. Its result is the one file out/result.md, pinned by its hash.
-  jflow export DEST [--replace]
-      The exit `file` of such a job: copy out/result.md to DEST when the ledger holds every receipt
-      for the file as it is now. Appends `exported`. open and export are in jflow_folder.py.
+  jflow export DEST [--replace] [--vault]
+      The exit `file` (or with --vault `vault`) of such a job; see jflow_folder.py.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
   jflow submit [--cmd CMD] [--timeout SECONDS]
@@ -467,6 +466,7 @@ def main(argv=None):
     p = commands.add_parser("export", help="the exit file")
     p.add_argument("dest")
     p.add_argument("--replace", action="store_true")
+    p.add_argument("--vault", action="store_true")
     p.set_defaults(run=helper)
     p = commands.add_parser("submit", help="the submit gate")
     p.add_argument("--step", choices=("work", "test"), default="work")

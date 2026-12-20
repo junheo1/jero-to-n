@@ -71,7 +71,7 @@ Your kinds:
 The role sessions write `submitted`, `review.done`, `question` and `answer`; the plan session
 writes `plan.kept{file}` when it is sent work back and finds the plan right; the work session
 writes `waiting{step: "work", reason: "tests"}`, and `pr.opened{url, commit}`,
-`pr.updated{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow export` writes `exported`; `jflow submit`
+`pr.updated{url, commit}`, `vault.pushed{commit}` and `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow export` writes `exported`; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
 rewrite it. Append one line per command with its values written out; never build ledger lines
@@ -108,8 +108,11 @@ that changes what is built, ask it now, so the job does not stop for it later.
   is made with `python3 "<cfg>/jflow/jflow.py" open <job> --work-root <work_root> --ledger <home>/ledger.jsonl`
   in place of `clone`; `job.added` has no source, base, fork or upstream. Its result is the
   one file `out/result.md`; where the cards say "commit", read the hash of that file
-  (`sha256:...`, the `commit` field of its `submitted` line). Exits: `none`, or `file` with the
-  path the result is copied to, which the user names at registration.
+  (`sha256:...`, the `commit` field of its `submitted` line). Exits: `none`, `file` with the
+  path the result is copied to, or `vault` with the path inside the vault (the working copy
+  of `<home>/vault.json`: `{"repo", "branch", "publish"}`, kept on this machine; it gets a
+  commit and a push to its branch, no pull request), which the user names at registration.
+  No `vault.json`: tell the user to write one; never write it yourself.
 - **Exit**: `none` (the result stays in the job folder) or `pr` (the work session pushes the
   branch and opens a pull request). No exit named: `pr` when there is a fork to push to, else
   `none`. `pr` needs a fork: the repository the branch is pushed to. The pull request goes to
@@ -221,6 +224,13 @@ the result. Run the exit file: export to <path>." It runs `jflow export`, which 
 receipts again and appends `exported{dest, commit}`. Then close the job as above and name the
 exported file in the report. It refuses: read why; a result changed after its review goes
 through submit and the work review again.
+
+With the exit `vault`, the same with "Run the exit vault: export to <path in the vault>.", but
+close the job only after the work session's `vault.pushed{commit}` (the commit on the vault
+branch, which differs from `vault_commit` of `exported` when it had to rebase); name that
+commit and `published` of `exported` in the report. An `exit.failed` instead (export refused,
+publish or push failed): report it and leave the job open for the user; do not retry on your
+own.
 
 That was the exit `none`. With the exit `pr` and no missing receipt, do not close the job yet:
 
