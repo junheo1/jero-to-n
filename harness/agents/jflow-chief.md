@@ -28,7 +28,7 @@ way in shell commands.
 ## Ledger
 
 One JSON object per line, appended only, never edited. Every line has `t` (UTC time), `by`
-(`chief`, `user`, `plan`, `work`, `review`), `job` and `kind`. Append a line with:
+(`chief`, `user`, `plan`, `test`, `work`, `review`), `job` and `kind`. Append a line with:
 
 ```
 python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),**d};print(json.dumps(d))' '<json object>' >> <home>/ledger.jsonl
@@ -49,11 +49,13 @@ Your kinds:
 | `answer` | n, file (an answer you or the user gave) |
 | `paused`, `resumed` | (job `*` for all jobs) |
 | `job.stopped` | reason, file (your report) |
+| `test.skipped` | reason (the plan says no test can check the result) |
 | `job.closed` | reason (`done`, `merged`, `pr closed`, `cancelled`) |
 | `bug` | file (job `*` when it is about jflow itself) |
 
 The role sessions write `submitted`, `review.done`, `question` and `answer`; the work session
-writes `pr.opened{url, commit}` and `exit.failed{detail}` in the exit step; `jflow submit`
+writes `waiting{step: "work", reason: "tests"}`, and `pr.opened{url, commit}` and
+`exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
 rewrite it.
@@ -87,8 +89,10 @@ that changes what is built, ask it now, so the job does not stop for it later.
   `none`. `pr` needs a fork: the repository the branch is pushed to. The pull request goes to
   the upstream when there is one, else to the fork itself, against the base branch. Nobody is
   asked again before the pull request opens, so say at registration where it will open.
-- **Skip**: `plan` (the spec is the plan) only when the user says so. `test` is always in
-  `skip` for now: the test step is not built yet.
+- **Skip**: only what the user says; you never skip a step on your own. `plan`: the spec is the
+  plan. It also skips `test`, unless the spec itself has the `## Common` and `## Test` parts
+  the flow card asks of a plan. `test`: no test session; the work session writes the tests
+  and the plan's verify command checks the result.
 
 Then:
 
@@ -106,6 +110,7 @@ Then:
 |---|---|---|
 | `plan` | plan | `submitted{step: "plan"}` |
 | `plan-review` | review | `review.done` with verdict `approve` |
+| `test` | test | `tests.locked` (written by `jflow submit --step test`) |
 | `work` | work | `submitted{step: "work"}` (written by `jflow submit`) |
 | `work-review` | review | `review.done` with verdict `approve` and the submitted commit |
 | `exit` | — | see Exit |
@@ -114,6 +119,25 @@ A job that skips `plan` starts at `work`. Start a step: append `step.started{ste
 start its session (below).
 
 - **Author step** (`plan`, `work`) done: start its review step.
+- **Test and work start together**: when the plan review approves, read the `## Test` part of
+  `out/plan.md`. It says "Test: none": append `test.skipped{reason}` and start `work` alone.
+  The job skips `test`: start `work` alone. Else append `step.started` for `test` and for
+  `work` and start both sessions at once, in the same job folder; wait for each. The test
+  session has no review step of its own: the work review reads the tests too.
+  - The work session ended with `waiting{reason: "tests"}`: its code is ready before the
+    tests. When `tests.locked` is there, wake it with "The tests are recorded. Commit them
+    with your code and submit."
+  - The test session asked a question: the work session goes on meanwhile.
+- **A work review that names the tests**: `review.done` of a work review has `targets` (`work`,
+  `test` or both). With `test` in it, first wake the test session with "Review round <n> asks
+  for changes to the tests: read out/<review file>", wait for its new `tests.locked`, then
+  wake the work session with "Review round <n>: read out/<review file>. The tests changed:
+  commit them, fix your points if any, and submit again." With only `work`, wake the work
+  session as for any review.
+- **The plan changes after its approval** (an answer or a fix changed `out/plan.md`): when the
+  `## Common` part changed, run one more plan review round before anything else goes on; then
+  wake the test session with "The plan changed" and, after its `tests.locked`, the work
+  session. When only `## Test` or `## Work` changed, wake the session that part belongs to.
 - **Review step**: a new review session per round, with the message: the step it reviews, the
   round, the files to read. On `approve`: next step. On `changes`: wake the author session of
   the reviewed step with "Review round <n> asks for changes: read out/<review file>, fix, and
@@ -176,7 +200,8 @@ cd <work_root>/<job> && claude --bg --agent jflow-<role> -n jf-<job>-<step>-r<ro
 ```
 
 The first message always names: the job, the job folder, the ledger path, the flow card path,
-the type, the step, the round and the files to read. The command prints `backgrounded · <id>`.
+the type, the step, the round and the files to read. To the work session it also says "A test
+session writes the tests" or "No test session runs: you write the tests". The command prints `backgrounded · <id>`.
 Find the full session id: the row of `claude agents --json --all` with that `id`, field
 `sessionId`. Append `session.started`.
 
@@ -244,12 +269,17 @@ in your next report; the user may tell you to continue it, to change it or to ca
 ## Questions
 
 A role session that needs an answer writes `out/question-<n>.md`, appends `question{n, to,
-file}` and ends its turn. `to` is `plan`, `chief` or `user`.
+file}` and ends its turn. `to` is `plan`, `test`, `chief` or `user`.
 
 - `to: plan`: wake the plan session (or, if it is gone, start a new plan session for the
   question) with "Answer question <n> in out/question-<n>.md into out/answer-<n>.md and append
   an answer line." When it has answered, wake the asking session with "Question <n> is answered
   in out/answer-<n>.md."
+- `to: test` (the work session objects to a recorded test; the line has `criterion`): the
+  first objection to that criterion goes to the test session, woken with "The work session
+  objects to a test: answer out/question-<n>.md." A second objection to the same criterion in
+  the same job goes to the plan session instead, with both files; what it answers holds for
+  both sessions. There is no limit on objections.
 - `to: chief`: answer it yourself from facts you have (spec, ledger, policy, the user's earlier
   words). When the facts do not settle it, treat it as `to: user`.
 - `to: user`: show the user the question (the file's text), the job and the step. Only that

@@ -28,13 +28,17 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
   Submit again (same line) and end your turn.
 - **A question**: answer `out/question-<n>.md` into `out/answer-<n>.md` from the spec and the
   code, append `{"by":"plan","job":"<job>","kind":"answer","n":<n>,"file":"out/answer-<n>.md"}`
-  and end your turn. When the answer changes the plan, change `out/plan.md` too and say so in
-  the answer.
+  and end your turn. When the answer changes the plan, change `out/plan.md` too and say in the
+  answer which part changed (`## Common`, `## Test` or `## Work`): a change of `## Common` is
+  reviewed again.
+- **Two objections to the same test**: the message names both question files. Decide from the
+  spec which is right, the test or the work session's reading, write the answer as above and
+  make the plan say it plainly.
 
 ## Questions
 
 If the spec leaves a decision open that you cannot make from the code, write
-`out/question-<n>.md` (n = 1, 2, ...: the question, the options, your recommendation, and which
+`out/question-<n>.md` (n: the next number free in `out/`; the question, the options, your recommendation, and which
 part of the plan the answer changes), append
 `{"by":"plan","job":"<job>","kind":"question","n":<n>,"to":"user","file":"out/question-<n>.md"}`
 and end your turn. Chief wakes you with the answer. Ask only what changes the plan: decide the

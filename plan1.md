@@ -480,7 +480,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 2 (만듦) | `check-exit`와 push 훅 연결, 표시 파일 | 자동 테스트 |
   | 3 (만듦) | 역할 카드 4장(chief, plan, work, review), 흐름 카드 `code.md`, 정책 파일, 배포 스크립트에 설치 추가 | 테스트 홈에서 연습용 저장소로 실제 실행. 출구 `none` |
   | 4 (만듦) | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |
-  | 5 | test 단계: `jflow-test` 카드, 플랜 세 절, test와 work 동시 실행 | 실제 실행 |
+  | 5 (만듦) | test 단계: `jflow-test` 카드, 플랜 세 절, test와 work 동시 실행 | 실제 실행 |
   | 6 | 한도와 질문: 멈춤 감지, 플랜으로 돌려보내기, 질문 분류, 단계 생략 | 일부러 실패하는 과제로 실제 실행 |
   | 7 | PR 이후: CI 고리, `feedback`, `rebase` | CI가 있는 연습용 저장소 |
   | 8 | `research` 흐름: `research.md`, `export` | 실제 실행. 출구 `file` |
@@ -523,6 +523,25 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   지나 실제 PR이 열렸다. PR의 head는 승인된 커밋과 같았다.
 - 확인하지 못한 것: fork와 upstream이 다른 저장소인 경로, 영수증이 빠진 push를 실제 세션에서 훅이
   건너뛰는 것(훅 프로세스 단위로는 2단계에서 확인함), `exit.failed` 경로.
+
+### 5단계에서 정해진 세부 (2026-12-20)
+
+- 플랜 파일의 절 이름은 `## Common`, `## Test`, `## Work`이고 이 순서다. test 세션은 `## Work` 앞까지만 읽는다.
+  테스트할 수 없는 일은 플랜이 `Test: none`이라고 적고, chief가 `test.skipped`를 적은 뒤 work만 띄운다.
+- test 세션은 테스트를 작업 폴더에서 돌리지 않는다(work가 같은 폴더를 고치는 중이다). base 코드를
+  `out/base`에 풀고 거기에 테스트를 넣어 돌린다. `feature`와 `fix`는 새 테스트가 거기서 실패해야 하고,
+  `refactor`와 `perf`는 통과해야 한다. "구현 전에 실패한다"가 카드 문장만이 아니라 실제 확인이 됐다.
+- work가 테스트보다 먼저 끝나면 `waiting{reason: tests}`를 적고 멈춘다. `tests.locked`가 생기면 chief가 깨운다.
+- 작업 리뷰는 지적마다 `[work]`나 `[test]`를 붙이고, `review.done`에 `targets`를 적는다. `test`가 있으면
+  chief가 test 세션을 먼저 깨우고, 새 `tests.locked` 뒤에 work를 깨운다.
+- work가 테스트에 이의를 내는 방법은 질문이다 (`to: test`, `criterion`). 같은 기준의 두 번째 이의는 plan이 답한다.
+- test 역할의 모델은 work와 같게 두었다 (opus, medium).
+- 실제 실행 한 번(연습용 저장소, `merge_ranges` 추가, 기준 7개): 5분 30초. 플랜이 세 절로 나왔고, test와
+  work가 동시에 떴고, test는 `## Work`를 읽지 않고 테스트 18개를 써서 base 사본에서 18개가 모두 실패하는
+  것을 본 뒤 기록했다. work는 테스트 파일을 건드리지 않았고(리뷰가 해시를 대조함), 리뷰는 코드를 일곱
+  가지로 망가뜨려 테스트가 잡는지 확인했다. 두 리뷰 모두 1라운드 승인.
+- 확인하지 못한 것: work가 테스트를 기다리는 경로, 테스트에 대한 이의, 리뷰가 테스트를 지적하는 라운드,
+  승인 뒤 플랜이 바뀌는 경로, `fix`/`refactor`/`perf` 유형, `Test: none`. 6단계의 실패 과제에서 일부를 본다.
 
 ### 정하지 않은 것
 

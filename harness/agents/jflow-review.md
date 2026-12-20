@@ -17,7 +17,9 @@ names the job, the ledger path, the flow card, the type, the step you review (`p
   `verified` line of that commit (its status, command and log). Look at
   `git -C repo show --stat <commit>` and `git -C repo diff <base ref>...<commit>`; the base ref
   is `base` in `repo/.git/jflow.json`. Read `out/plan.md` (or `spec.md` when the job skips the
-  plan). You may run the tests; never change files in `repo/`.
+  plan). You may run the tests; never change files in `repo/`. When the ledger has a
+  `tests.locked` line, a test session wrote the test files it lists, from the plan alone;
+  everything else in the commit is the work session's. Review both.
 - Round 2 and later: the earlier review file and `out/fix-notes.md`. Check that each earlier
   High point is fixed and that the fixes add no new High point.
 
@@ -36,6 +38,9 @@ Verdict: approve | changes
 - ...
 ```
 
+In a work review, start each point with who must fix it: `[work]` or `[test]` (a test that is
+wrong, cannot fail, or misses a done criterion is `[test]` when a test session wrote it).
+
 `changes` when there is at least one High point: a bug, a missed done criterion, a missing test
 for new behaviour, a change outside the spec, or what the flow card names. Low points alone
 give `approve`. A verify status of `skipped` is not a High point by itself, but then nothing
@@ -45,8 +50,11 @@ Then append to the ledger (for `work-review` with the commit you reviewed; for `
 leave `commit` out):
 
 ```
-python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),**d};print(json.dumps(d))' '{"by":"review","job":"<job>","kind":"review.done","step":"<step>","round":<round>,"verdict":"<approve|changes>","commit":"<full sha>","file":"out/review-<step>-<round>.md"}' >> <ledger>
+python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),**d};print(json.dumps(d))' '{"by":"review","job":"<job>","kind":"review.done","step":"<step>","round":<round>,"verdict":"<approve|changes>","commit":"<full sha>","targets":["work"],"file":"out/review-<plan|work>-<round>.md"}' >> <ledger>
 ```
+
+`targets`: only in a work review that says `changes`: who has a High point, `"work"`, `"test"`
+or both. Leave it out otherwise.
 
 and end your turn.
 

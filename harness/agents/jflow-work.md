@@ -17,6 +17,11 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
 
 1. Read `out/plan.md` (a job that skips the plan: `spec.md` is the plan) and `spec.md`, then the
    `work` section of the flow card: the lines for every type and the lines for your type.
+   Your first message says whether a test session writes the tests. If it does, it works in
+   the same `repo/` at the same time and writes the test files the plan's `## Test` part
+   names: never create, change or delete those files, and write no other test for the done
+   criteria. Its files appear uncommitted in `repo/`; commit them unchanged together with your
+   code. If no test session runs, you write the tests the plan names.
 2. Work in `repo/` on the branch `jflow/<job>` (already checked out). Use `git -C repo ...` or
    `cd repo` inside one command. The base ref is in `repo/.git/jflow.json` (`base`). `origin` is
    the fork, `upstream` is fetched only.
@@ -34,7 +39,14 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
      submit again in this same turn. Never change the verify command to get through, and never
      weaken or delete a test to make it pass.
    - Exit 3: submit is closed after three failures in a row. End your turn; chief decides.
-   - Exit 4: the tests are not recorded yet. End your turn; chief wakes you.
+   - Exit 4: the tests are not recorded yet. Append
+     `{"by":"work","job":"<job>","kind":"waiting","step":"work","reason":"tests"}` and end your
+     turn; chief wakes you when they are.
+   - A recorded test fails and you think the test is wrong, not your code: do not change it
+     and do not bend the code to it. Write `out/question-<n>.md` (which test, which done
+     criterion, what the plan says, why the test contradicts it), append
+     `{"by":"work","job":"<job>","kind":"question","n":<n>,"to":"test","criterion":"<C number>","file":"out/question-<n>.md"}`
+     and end your turn.
 
 ## When chief wakes you
 
@@ -68,7 +80,7 @@ Getting the newest base code (`git fetch`) is allowed at any time.
 
 ## Questions
 
-When the plan is unclear or wrong, write `out/question-<n>.md` (n = 1, 2, ...: the question, the
+When the plan is unclear or wrong, write `out/question-<n>.md` (n: the next number free in `out/`; the question, the
 options, your recommendation, and which part of the plan the answer changes), append
 `{"by":"work","job":"<job>","kind":"question","n":<n>,"to":"plan","file":"out/question-<n>.md"}`
 (`to`: `plan` for the plan's meaning, `user` for a decision only the user can make) and end

@@ -7,7 +7,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 AGENTS = REPO / "harness/agents"
 JFLOW = REPO / "harness/jflow"
-ROLES = ("chief", "plan", "work", "review")
+ROLES = ("chief", "plan", "test", "work", "review")
 
 
 def front_matter(path):
@@ -37,25 +37,26 @@ class CardsTest(unittest.TestCase):
     def test_cards_use_the_ledger_words_of_the_script(self):
         script = (JFLOW / "jflow.py").read_text(encoding="utf-8")
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
-        for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed"):
+        for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
+                     "tests.locked", "test.skipped"):
             with self.subTest(kind):
                 self.assertIn(f'"{kind}"', script)
                 self.assertIn(kind, chief)
-        for card in ("plan", "work", "review"):
+        for card in ("plan", "test", "work", "review"):
             self.assertIn('"job":"<job>"', (AGENTS / f"jflow-{card}.md").read_text(encoding="utf-8"))
 
     def test_flow_card(self):
         fields, body = front_matter(JFLOW / "flows/code.md")
         self.assertEqual(fields["name"], "code")
         self.assertEqual(fields["types"], "feature, fix, refactor, perf")
-        for section in ("plan", "work", "review", "report"):
+        for section in ("plan", "test", "work", "review", "report"):
             self.assertIn(f"\n## {section}\n", body)
         for kind in fields["types"].split(", ")[1:]:
             self.assertGreaterEqual(body.count(f"\n`{kind}`:"), 3, kind)
 
     def test_policy(self):
         policy = json.loads((JFLOW / "policy.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(policy["roles"]), {"plan", "work", "review"})
+        self.assertEqual(set(policy["roles"]), {"plan", "test", "work", "review"})
         for key in ("stall_minutes", "max_review_rounds", "max_restarts"):
             self.assertIsInstance(policy[key], int)
 
