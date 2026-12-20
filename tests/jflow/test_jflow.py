@@ -272,5 +272,54 @@ class StatusTest(JflowTest):
         self.assertEqual(self.jflow("status", "nope", "--ledger", str(self.ledger)).returncode, 2)
 
 
+class CheckExitTest(JflowTest):
+    def setUp(self):
+        super().setUp()
+        self.repo = self.clone()
+        self.add("job.added", skip=["test"], exit=["pr"])
+        self.commit_id = self.commit(self.repo)
+        self.jflow("submit", cwd=self.repo)
+
+    def approve(self, commit=None):
+        self.add("review.done", by="review", step="plan-review", round=1, verdict="approve")
+        self.add("review.done", by="review", step="work-review", round=1, verdict="approve",
+                 commit=commit or self.commit_id)
+
+    def check(self, *args, cwd=None):
+        return self.jflow("check-exit", *args, cwd=cwd or self.repo)
+
+    def test_lists_what_is_missing(self):
+        result = self.check("--exit", "pr")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks: plan approval, work review approval", result.stderr)
+
+    def test_passes_with_every_receipt(self):
+        self.approve()
+        self.assertEqual(self.check("--exit", "pr").returncode, 0)
+        self.assertEqual(self.check("--exit", "pr", "--repo", str(self.repo), cwd=self.tmp).returncode, 0)
+
+    def test_checks_the_tip_of_the_job_branch_not_what_is_checked_out(self):
+        self.approve()
+        self.git(self.repo, "switch", "--quiet", "--detach", "origin/main")
+        self.assertEqual(self.check().returncode, 0)
+        self.git(self.repo, "switch", "--quiet", "jflow/j1")
+        self.commit(self.repo, text="changed after the approval\n", amend=True)
+        result = self.check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("verified record, work review approval", result.stderr)
+        self.assertEqual(self.check("--commit", self.commit_id).returncode, 0)
+
+    def test_an_exit_the_job_was_not_registered_with(self):
+        self.approve()
+        result = self.check("--exit", "file")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("exit 'file' registered for this job", result.stderr)
+
+    def test_a_plain_repository_passes(self):
+        result = self.check(cwd=self.source)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("nothing to check", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

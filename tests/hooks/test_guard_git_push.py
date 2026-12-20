@@ -231,5 +231,76 @@ class HookTest(unittest.TestCase):
             self.assertNotIn("secret", text + run.stderr)
 
 
+
+class JflowExitTest(unittest.TestCase):
+    """A jflow working copy sends its work out only with the receipts of its commit in the ledger."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.repo = self.base / "repo"
+        self.repo.mkdir()
+        self.ledger = self.base / "ledger.jsonl"
+        self.git("init", "-q", "-b", "jflow/j1")
+        self.git("remote", "add", "origin", "git@github.com:me/app.git")
+        (self.repo / "a.txt").write_text("a\n")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "work")
+        self.commit = self.git("rev-parse", "HEAD")
+        (self.repo / ".git/jflow.json").write_text(json.dumps(
+            {"job": "j1", "ledger": str(self.ledger), "branch": "jflow/j1", "base": "origin/main"}))
+        self.add("job.added", skip=["plan", "test"], exit=["pr"])
+
+    def git(self, *args):
+        env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+        return subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True, text=True,
+                              env=env).stdout.strip()
+
+    def add(self, kind, **fields):
+        with open(self.ledger, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"t": "2026-01-01T00:00:00Z", "by": "x", "job": "j1", "kind": kind, **fields}) + "\n")
+
+    def skips(self, command, cwd=None):
+        return guard.check("Bash", {"command": command}, str(cwd or self.repo), None, MINE)
+
+    COMMANDS = ("git push origin jflow/j1", "git push --force-with-lease origin jflow/j1", "git push",
+                "gh pr create --title a --body b", "bash -c 'git push origin HEAD'")
+
+    def test_skipped_without_receipts_and_runs_with_them(self):
+        for command in self.COMMANDS:
+            with self.subTest(command):
+                found = self.skips(command)
+                self.assertTrue(found)
+                self.assertIn("lacks: verified record, work review approval", found[0][1])
+        self.add("verified", commit=self.commit, status="pass")
+        self.add("review.done", step="work-review", round=1, verdict="approve", commit=self.commit)
+        for command in self.COMMANDS:
+            with self.subTest(command):
+                self.assertEqual(self.skips(command), [])
+
+    def test_from_another_folder(self):
+        found = self.skips(f"git -C {self.repo} push origin jflow/j1", cwd=self.base)
+        self.assertIn("jflow: job j1 may not leave yet", found[0][1])
+        found = self.skips(f"cd {self.repo} && gh pr create --fill", cwd=self.base)
+        self.assertIn("jflow: job j1 may not leave yet", found[0][1])
+
+    def test_reading_and_dry_runs_are_not_checked(self):
+        for command in ("git push --dry-run origin jflow/j1", "gh pr view 1", "gh pr checks", "git fetch origin"):
+            with self.subTest(command):
+                self.assertEqual(self.skips(command), [])
+
+    def test_a_job_registered_without_the_pr_exit(self):
+        self.add("job.added", skip=["plan", "test"], exit=["none"])
+        self.add("verified", commit=self.commit, status="pass")
+        self.add("review.done", step="work-review", round=1, verdict="approve", commit=self.commit)
+        self.assertIn("exit 'pr' registered for this job", self.skips("git push origin jflow/j1")[0][1])
+
+    def test_a_missing_checker_skips(self):
+        saved, guard.JFLOW = guard.JFLOW, self.base / "gone.py"
+        self.addCleanup(setattr, guard, "JFLOW", saved)
+        self.assertTrue(self.skips("git push origin jflow/j1"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,8 @@ matter. Any other remote, or one whose address cannot be read, is upstream.
     deleting a branch or tag, --mirror and --prune
   - upstream: every push is skipped; fetch and pull are not checked
   - gh: reading, `gh pr create` and `gh run rerun` run; everything else that changes GitHub is skipped
+  - a jflow working copy (it has .git/jflow.json): a push or `gh pr create` runs only when
+    `jflow check-exit` finds the receipts of the job's commit in the ledger
 Pushes inside bash -c, eval and the shell scripts a command runs are checked too. Not covered: pushes
 inside make, npm, compiled programs and Python files.
 """
@@ -22,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_common import SHELLS, UNKNOWN, WRAPPERS, ConfigError, Reader, main  # noqa: E402
 
 ACCOUNTS = Path(__file__).resolve().parent / "my-accounts.txt"
+JFLOW = Path(__file__).resolve().parent.parent / "jflow/jflow.py"
 PROTECTED = re.compile(r"(main|master|release/.+)$")
 
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"}
@@ -94,7 +97,7 @@ class Checker(Reader):
         if name == "git":
             self.git(args, st)
         elif name == "gh":
-            self.gh(args)
+            self.gh(args, st)
         elif name == "hub":
             self.skip("hub " + " ".join(args[:3]), "use git or gh")
         elif name == "find":
@@ -253,7 +256,7 @@ class Checker(Reader):
             else:
                 remote = known.pop() if len(known) == 1 else "origin"
 
-        why = self.remote_problem(remote, cwd, options)
+        why = self.remote_problem(remote, cwd, options) or self.exit_problem(cwd)
         if why:
             self.skip(label, why)
             return
@@ -309,9 +312,21 @@ class Checker(Reader):
             return UNREADABLE
         return None if all(self.is_mine(u) for u in urls) else UPSTREAM
 
+    def exit_problem(self, cwd):
+        """Why a jflow working copy may not send its work out yet, or None."""
+        git_dir = self.ask(cwd, [], "rev-parse", "--absolute-git-dir")
+        if not git_dir or not os.path.isfile(os.path.join(git_dir, "jflow.json")):
+            return None
+        try:
+            run = subprocess.run([sys.executable, str(JFLOW), "check-exit", "--exit", "pr", "--repo", cwd],
+                                 capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            return "jflow: the exit check could not run"
+        return None if run.returncode == 0 else (run.stderr.strip() or "jflow: the exit check failed")
+
     # -- GitHub --
 
-    def gh(self, args):
+    def gh(self, args, st):
         words, options, i = [], [], 0
         while i < len(args):   # -R owner/repo can stand before the command
             if args[i] in ("-R", "--repo") and len(words) < 2:
@@ -323,7 +338,10 @@ class Checker(Reader):
             return
         command, sub = words[0], words[1] if len(words) > 1 else None
         label = "gh " + " ".join(words[:3])
-        if command == "api":
+        if command == "pr" and sub in ("create", "new"):
+            for why in filter(None, map(self.exit_problem, st.cwds)):
+                self.skip(label, why)
+        elif command == "api":
             self.gh_api(args[args.index("api") + 1:])
         elif command == "repo" and sub == "sync":
             if "--force" in options or not all(self.is_mine("https://github.com/" + w) for w in words[2:3]):

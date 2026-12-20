@@ -276,7 +276,12 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
     실패에서 `submit.blocked`와 `out/submit-failures.md`. chief가 `submit.reset`을 적으면 다시 열린다.
   - `submit`의 종료 값: 0 제출됨, 1 검사 실패, 3 연속 실패로 닫힘, 4 테스트가 아직 제출되지 않음.
   - 리뷰의 `review.done` 줄은 `verdict`(`approve`, `changes`)를 갖고, 작업 리뷰는 본 `commit`도 적는다.
-  - 1단계까지 360줄이다. 추정(200~300줄에 클론 160줄)과 비슷하지만 500줄 한도까지 140줄이 남는다.
+  - 2단계: 출구 확인은 따로 훅을 두지 않고 `guard_git_push`가 한다. `.git/jflow.json`이 있는 저장소에서
+    push나 `gh pr create`가 나오면 `jflow check-exit --exit pr`을 부르고, 영수증이 빠졌으면 그 명령을
+    건너뛴다. 확인하는 커밋은 지금 체크아웃된 것이 아니라 일의 브랜치(`jflow/<일>`)의 끝이다. 일이 `pr`
+    출구로 등록되지 않았어도 건너뛴다 (`job.added`의 `exit` 목록). 확인 스크립트를 못 돌리면 건너뛴다.
+    `--dry-run` push와 읽기 명령은 확인하지 않는다.
+  - 2단계까지 401줄이다. 500줄 한도까지 99줄이 남았고 `export`, `research`의 제출, `--stats`가 남아 있다.
 
   다음 단계 결정, 세션 관리, 일반 ledger 줄 쓰기는 하지 않는다. 새 기능은 카드에 넣고 스크립트에는 두
   관문의 확인만 넣는다. 클론을 포함해 500줄을 넘으면 멈추고 다시 본다.
@@ -472,7 +477,7 @@ Remote Control 자동 연결과 휴대폰 알림, Ubuntu.
   | 단계 | 만드는 것 | 확인 방법 |
   |---|---|---|
   | 1 (만듦) | `jflow` 스크립트의 `clone`, `submit`, `status` | 임시 git 저장소로 자동 테스트 |
-  | 2 | `check-exit`와 push 훅 연결, 표시 파일 | 자동 테스트 |
+  | 2 (만듦) | `check-exit`와 push 훅 연결, 표시 파일 | 자동 테스트 |
   | 3 | 역할 카드 4장(chief, plan, work, review), 흐름 카드 `code.md`, 정책 파일, 배포 스크립트에 설치 추가 | 테스트 홈에서 연습용 저장소로 실제 실행. 출구 `none` |
   | 4 | `pr` 출구 | 내 계정의 연습용 저장소에 실제로 PR을 엶 |
   | 5 | test 단계: `jflow-test` 카드, 플랜 세 절, test와 work 동시 실행 | 실제 실행 |

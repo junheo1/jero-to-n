@@ -4,13 +4,19 @@
   jflow clone JOB --source SRC --base B --work-root DIR --ledger FILE [--fork URL] [--upstream URL]
       Make the working copy <work-root>/<JOB>/repo on branch jflow/<JOB>. origin becomes the fork;
       without a fork its push address is DISABLED. upstream is added to fetch from. Writes the marker
-      .git/jflow.json (job, ledger, branch, base) and prints one JSON line.
+      .git/jflow.json (job, ledger, branch, base) and prints one JSON line. Refuses a folder that
+      exists; when git fails (a fork that cannot be fetched), the half-made folder stays for a look.
   jflow submit --step test --cmd CMD FILE...
       The test session: record the hash of each test file and the command that runs them.
   jflow submit [--cmd CMD] [--timeout SECONDS]
       The work session: the submit gate. Checks the branch, a clean tree, one commit on the base and
       that the recorded test files are unchanged, then runs the verify command (the recorded one;
       --cmd only when no tests are recorded). On success appends `verified` and `submitted`.
+  jflow check-exit [--repo DIR] [--commit SHA] [--exit pr|file]
+      The exit check, called by the push hook: exit 0 when the ledger holds the plan approval, the
+      verified record and the work review approval of the commit (default: the tip of the job's
+      branch) and the job was registered with that exit; exit 1 and the list of what is missing
+      otherwise. A folder that is no jflow working copy passes.
   jflow status [JOB] [--ledger FILE]
       Step, review rounds, submit failures and the missing receipts of each job.
 
@@ -127,20 +133,29 @@ def receipts(lines, commit):
 
 # --- the job of the current folder ----------------------------------------------------------------
 
+def load_marker(folder):
+    """Return (top folder, marker) of the jflow working copy that holds folder, or None."""
+    top = git(folder, "rev-parse", "--show-toplevel", check=False) if os.path.isdir(folder) else None
+    if not top:
+        return None
+    try:
+        with open(os.path.join(git(top, "rev-parse", "--absolute-git-dir"), MARKER), encoding="utf-8") as handle:
+            return top, json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
+def job_lines(marker):
+    return [line for line in read_ledger(marker["ledger"])[0] if line["job"] == marker["job"]]
+
+
 def find_job():
     """Return (repo folder, out folder, marker) of the job the current folder belongs to."""
     for folder in (os.getcwd(), os.path.join(os.getcwd(), "repo")):
-        if not os.path.isdir(folder):
+        found = load_marker(folder)
+        if not found:
             continue
-        top = git(folder, "rev-parse", "--show-toplevel", check=False)
-        if not top:
-            continue
-        path = os.path.join(git(top, "rev-parse", "--absolute-git-dir"), MARKER)
-        try:
-            with open(path, encoding="utf-8") as handle:
-                marker = json.load(handle)
-        except (OSError, ValueError):
-            continue
+        top, marker = found
         out = os.path.join(os.path.dirname(top), "out")
         os.makedirs(out, exist_ok=True)
         return top, out, marker
@@ -271,7 +286,7 @@ def submit(args):
     repo, out, marker = find_job()
     if args.step == "test":
         return submit_tests(args, repo, marker)
-    lines = [line for line in read_ledger(marker["ledger"])[0] if line["job"] == marker["job"]]
+    lines = job_lines(marker)
     if len(failures(lines)) >= LIMIT:
         die(f"submit is closed after {LIMIT} failures in a row; the chief decides what happens next", 3)
     lock = last(lines, "tests.locked")
@@ -292,6 +307,28 @@ def submit(args):
            cmd=cmd, log=log)
     append(marker["ledger"], "work", marker["job"], "submitted", step="work", commit=commit)
     print(f"submitted {commit} (verify: {status})")
+    return 0
+
+
+# --- check-exit -----------------------------------------------------------------------------------
+
+def check_exit(args):
+    found = load_marker(os.path.abspath(args.repo))
+    if not found:
+        print("not a jflow working copy: nothing to check")
+        return 0
+    top, marker = found
+    lines = job_lines(marker)
+    commit = git(top, "rev-parse", "--verify", "--quiet", (args.commit or marker["branch"]) + "^{commit}",
+                 check=False)
+    missing = receipts(lines, commit)
+    if args.exit and args.exit not in ((last(lines, "job.added") or {}).get("exit") or []):
+        missing.append(f"exit '{args.exit}' registered for this job")
+    if missing:
+        print(f"jflow: job {marker['job']} may not leave yet; {(commit or 'no commit')[:12]} lacks: "
+              + ", ".join(missing), file=sys.stderr)
+        return 1
+    print(f"{commit} of job {marker['job']} has every receipt")
     return 0
 
 
@@ -348,6 +385,11 @@ def main(argv=None):
     p.add_argument("--timeout", type=int, default=3600)
     p.add_argument("files", nargs="*")
     p.set_defaults(run=submit)
+    p = commands.add_parser("check-exit", help="the exit check")
+    p.add_argument("--repo", default=".")
+    p.add_argument("--commit")
+    p.add_argument("--exit", choices=("pr", "file"))
+    p.set_defaults(run=check_exit)
     p = commands.add_parser("status", help="where each job stands")
     p.add_argument("job", nargs="?")
     p.add_argument("--ledger")
