@@ -38,7 +38,7 @@ class CardsTest(unittest.TestCase):
         script = (JFLOW / "jflow.py").read_text(encoding="utf-8")
         chief = (AGENTS / "jflow-chief.md").read_text(encoding="utf-8")
         for kind in ("job.added", "submit.reset", "submit.blocked", "review.done", "job.closed",
-                     "tests.locked", "test.skipped"):
+                     "tests.locked", "test.skipped", "plan.returned", "job.stopped"):
             with self.subTest(kind):
                 self.assertIn(f'"{kind}"', script)
                 self.assertIn(kind, chief)

@@ -252,6 +252,20 @@ class StatusTest(JflowTest):
         self.assertIn("plan-review: 2 round(s): changes, approve", text)
         self.assertIn("2 ledger line(s) could not be read", text)
         self.assertNotIn("pr:", text)
+        self.add("session.started", job="j1 broken name")
+        self.assertNotIn("broken", self.jflow("status", "--ledger", str(self.ledger)).stdout)
+        self.assertNotIn("returned", text + "questions waiting")
+
+        self.add("question", by="work", n=1, to="user", file="out/question-1.md")
+        self.add("question", by="work", n=2, to="user", file="out/question-2.md")
+        self.add("question", by="work", n=3, to="plan", file="out/question-3.md")
+        self.add("answer", n=1, file="out/answer-1.md")
+        self.add("plan.returned", reason="review limit", file="out/returned.md")
+        self.add("job.stopped", reason="the plan is right", file="out/stopped.md")
+        text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout
+        self.assertIn("j1: stopped (the plan is right)", text)
+        self.assertIn("  returned to the plan: review limit\n", text)
+        self.assertIn("  questions waiting for the user: 2\n", text)
 
         self.add("pr.opened", by="work", url="https://example.invalid/pr/1", commit=commit)
         text = self.jflow("status", "j1", "--ledger", str(self.ledger)).stdout

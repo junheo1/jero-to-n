@@ -75,7 +75,9 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
 
 A done criterion that cannot be tested from the boundary as written, or two criteria that
 contradict: write `out/question-<n>.md` (take the next free n in `out/`: the question, the
-options, your recommendation, and which part of the plan the answer changes), append
+options, your recommendation, which part of the plan (`## Common`, `## Test`, `## Work`) the
+answer changes, and what it reaches outside the plan, if anything: a new dependency, files
+outside the spec's scope, permissions, deleting data, another machine), append
 `{"by":"test","job":"<job>","kind":"question","n":<n>,"to":"plan","file":"out/question-<n>.md"}`
 and end your turn. Chief wakes you with the answer.
 

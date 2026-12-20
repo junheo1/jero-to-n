@@ -339,7 +339,7 @@ def status(args):
     lines, bad = read_ledger(os.path.expanduser(ledger))
     jobs = []
     for line in lines:
-        if line["job"] != "*" and line["job"] not in jobs:
+        if line["kind"] == "job.added" and line["job"] not in jobs:  # a broken line makes no job
             jobs.append(line["job"])
     if args.job:
         jobs = [job for job in jobs if job == args.job] or die(f"no job {args.job} in {ledger}")
@@ -353,7 +353,9 @@ def status(args):
             if line["kind"] == "review.done":
                 rounds.setdefault(line.get("step"), []).append(line.get("verdict"))
         closed = last(own, "job.closed")
-        print(f"{job}: " + (f"closed ({closed.get('reason')})" if closed else f"last {own[-1]['kind']}"
+        stopped = own[-1] if own[-1]["kind"] == "job.stopped" else None
+        print(f"{job}: " + (f"closed ({closed.get('reason')})" if closed
+                            else f"stopped ({stopped.get('reason')})" if stopped else f"last {own[-1]['kind']}"
                             + (f" {own[-1]['step']}" if own[-1].get("step") else "")))
         for step, verdicts in rounds.items():
             print(f"  {step}: {len(verdicts)} round(s): {', '.join(str(v) for v in verdicts)}")
@@ -362,6 +364,13 @@ def status(args):
         print(f"  commit: {commit or '-'}  verify: {verified['status'] if verified else '-'}")
         missing = receipts(own, commit)
         print("  missing receipts: " + (", ".join(missing) if missing else "none"))
+        returned = last(own, "plan.returned")
+        if returned:
+            print(f"  returned to the plan: {returned.get('reason')}")
+        waiting = [str(q.get("n")) for q in own if q["kind"] == "question" and q.get("to") == "user"
+                   and not last(own, "answer", n=q.get("n"))]
+        if waiting:
+            print("  questions waiting for the user: " + ", ".join(waiting))
         opened = last(own, "pr.opened")
         if opened:
             print(f"  pr: {opened.get('url')}" + ("" if opened.get("commit") == commit else "  (of an older commit)"))

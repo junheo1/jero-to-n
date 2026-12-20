@@ -39,7 +39,8 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
      submit again in this same turn. Never change the verify command to get through, and never
      weaken or delete a test to make it pass.
    - Exit 3: submit is closed after three failures in a row. End your turn; chief decides.
-   - Exit 4: the tests are not recorded yet. Append
+   - Exit 4: the tests are not recorded yet. Try again every 20 seconds for up to two
+     minutes (`sleep 20`); the test session is usually close behind. Still exit 4: append
      `{"by":"work","job":"<job>","kind":"waiting","step":"work","reason":"tests"}` and end your
      turn; chief wakes you when they are.
    - A recorded test fails and you think the test is wrong, not your code: do not change it
@@ -54,6 +55,9 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
   `out/fix-notes.md` (each point: fixed how, or why not), submit again as in step 5 and end
   your turn.
 - **A question answered**: read `out/answer-<n>.md` and go on.
+- **The plan was revised**: read `out/plan.md` again from the start. It says whether you keep
+  your commit and change it (amend) or start again from the base
+  (`git -C repo reset --hard <base ref>`, then one new commit). Submit as in step 5.
 - **Continue where you stopped**: read the ledger, `out/` and `repo/` and go on from their state.
 
 - **Run the exit pr** (only after chief says the work review approved the commit; the message
@@ -64,7 +68,8 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
   3. Write `out/pr-body.md` in the repository's pull request style (its template when it has
      one): what changes and why, how it was checked (the verify command and its status from the
      ledger; a `skipped` status in plain words: no command checked this change), what a reader
-     should look at first, and the assumptions the plan or chief's answers made. No ledger
+     should look at first, and under "Assumptions" every line of `out/assumptions.md` (decisions
+     chief took without asking) and the assumptions of the plan. No ledger
      words, no job folder paths.
   4. Open it:
      `cd repo && gh pr create --repo <target> --base <base branch> --head <head> --title '<the commit subject>' --body-file ../out/pr-body.md`.
@@ -81,7 +86,9 @@ Getting the newest base code (`git fetch`) is allowed at any time.
 ## Questions
 
 When the plan is unclear or wrong, write `out/question-<n>.md` (n: the next number free in `out/`; the question, the
-options, your recommendation, and which part of the plan the answer changes), append
+options, your recommendation, which part of the plan (`## Common`, `## Test`, `## Work`) the
+answer changes, and what it reaches outside the plan, if anything: a new dependency, files
+outside the spec's scope, permissions, deleting data, another machine), append
 `{"by":"work","job":"<job>","kind":"question","n":<n>,"to":"plan","file":"out/question-<n>.md"}`
 (`to`: `plan` for the plan's meaning, `user` for a decision only the user can make) and end
 your turn. Chief wakes you with the answer.

@@ -31,6 +31,16 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
   and end your turn. When the answer changes the plan, change `out/plan.md` too and say in the
   answer which part changed (`## Common`, `## Test` or `## Work`): a change of `## Common` is
   reviewed again.
+- **The work did not get through** (the message names `out/returned.md`): read it, the review
+  files and the logs it names, and the commit in `repo/`. Decide honestly whether the plan
+  caused it: a done criterion that cannot be met, a boundary that does not fit the code, a
+  test command that cannot pass, a design that leads into the same High point every round.
+  - The plan is the cause: revise `out/plan.md`, add a first section `## Revision` (what
+    changed and why, and whether the work session keeps its commit or starts from the base),
+    and submit again.
+  - The plan is right: write `out/plan-kept.md` (why, and what you think stops the work),
+    append `{"by":"plan","job":"<job>","kind":"plan.kept","file":"out/plan-kept.md"}` and end
+    your turn. Chief stops the job and the user decides.
 - **Two objections to the same test**: the message names both question files. Decide from the
   spec which is right, the test or the work session's reading, write the answer as above and
   make the plan say it plainly.
@@ -38,8 +48,9 @@ python3 -c 'import json,sys,datetime;d=json.loads(sys.argv[1]);d={"t":datetime.d
 ## Questions
 
 If the spec leaves a decision open that you cannot make from the code, write
-`out/question-<n>.md` (n: the next number free in `out/`; the question, the options, your recommendation, and which
-part of the plan the answer changes), append
+`out/question-<n>.md` (n: the next number free in `out/`; the question, the options, your recommendation, which part of the plan (`## Common`, `## Test`, `## Work`) the
+answer changes, and what it reaches outside the plan, if anything: a new dependency, files
+outside the spec's scope, permissions, deleting data, another machine), append
 `{"by":"plan","job":"<job>","kind":"question","n":<n>,"to":"user","file":"out/question-<n>.md"}`
 and end your turn. Chief wakes you with the answer. Ask only what changes the plan: decide the
 rest yourself and write the choice into the plan.

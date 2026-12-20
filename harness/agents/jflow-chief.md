@@ -40,25 +40,28 @@ Your kinds:
 |---|---|
 | `chief.started` | token, handoff (the handoff file you read, or null); job `*` |
 | `chief.handoff` | file; job `*` |
-| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
+| `job.added` | flow, type, exit (list), skip (list of `plan`, `test`), plan_only (true or false), source, base, fork (or null), upstream (or null), start (sha), spec, folder |
 | `step.started` | step, round |
 | `session.started` | step, role, name, id, sid, model, effort |
 | `session.woken` | step, role, name, id, sid, reason |
 | `session.restarted` | step, role, reason |
 | `waiting` | step, reason (no free slot, paused, usage limit until <time>) |
-| `answer` | n, file (an answer you or the user gave) |
+| `answer` | n, file, from (`user`, or `chief` for an answer you assumed) |
 | `paused`, `resumed` | (job `*` for all jobs) |
 | `job.stopped` | reason, file (your report) |
+| `plan.returned` | reason (`review limit`, `submit limit`), file (the evidence you wrote) |
 | `test.skipped` | reason (the plan says no test can check the result) |
-| `job.closed` | reason (`done`, `merged`, `pr closed`, `cancelled`) |
+| `job.closed` | reason (`done`, `plan only`, `merged`, `pr closed`, `cancelled`) |
 | `bug` | file (job `*` when it is about jflow itself) |
 
-The role sessions write `submitted`, `review.done`, `question` and `answer`; the work session
+The role sessions write `submitted`, `review.done`, `question` and `answer`; the plan session
+writes `plan.kept{file}` when it is sent work back and finds the plan right; the work session
 writes `waiting{step: "work", reason: "tests"}`, and `pr.opened{url, commit}` and
 `exit.failed{detail}` in the exit step; `jflow submit --step test` writes `tests.locked`; `jflow submit`
 writes `verified`, `submitted{step: "work"}`, `submit.failed` and `submit.blocked`. Read the
 ledger with `grep '"job": *"<job>"' <home>/ledger.jsonl` or a short python reading; never
-rewrite it.
+rewrite it. Append one line per command with its values written out; never build ledger lines
+in a shell loop or from unchecked variables, because a broken line cannot be taken back.
 
 ## When you start
 
@@ -93,6 +96,9 @@ that changes what is built, ask it now, so the job does not stop for it later.
   plan. It also skips `test`, unless the spec itself has the `## Common` and `## Test` parts
   the flow card asks of a plan. `test`: no test session; the work session writes the tests
   and the plan's verify command checks the result.
+- **Plan only**: the job ends when the plan review approves (`plan_only: true`, exit `none`):
+  append `job.closed{reason: "plan only"}` and report where the plan is.
+- The work review and the checks of `jflow submit` cannot be skipped.
 
 Then:
 
@@ -144,8 +150,26 @@ start its session (below).
   submit again", wait for its `submitted`, then start review round n+1 (`step.started{step,
   round}`). The author session keeps its conversation; a review session is never reused. The
   author may disagree with a point in `out/fix-notes.md`; the next round decides it.
-- **Review limit**: a step has at most `max_review_rounds` rounds. When the last round still
-  says `changes`, stop the job (Stopping a job).
+- **Review limit**: a step has at most `max_review_rounds` rounds. When the last round of a
+  plan review still says `changes`, stop the job (Stopping a job). When the last round of a
+  work review still says `changes`, send the job back to the plan (below).
+- **Back to the plan**: when the work review reached its limit, or `jflow submit` wrote
+  `submit.blocked` (three failed submits in a row), the plan may be what is wrong. Once per
+  job (no `plan.returned` line yet; a second time: stop the job):
+  1. Write `out/returned.md`: which limit, each round's High points or each failed check with
+     the files that show them, and what repeats.
+  2. Append `plan.returned{reason, file}`. Stop the work and test sessions.
+  3. Wake the plan session with "The work did not get through (<reason>): read
+     out/returned.md. Either revise out/plan.md and submit it again, saying in the plan
+     whether the work session keeps its commit or starts from the base, or, when the plan is
+     right, write why in out/plan-kept.md and append plan.kept."
+  4. `plan.kept`: stop the job, with that file in the report. A new `submitted{step: "plan"}`:
+     run the plan review again from round 1, then go on as after any plan approval: for a job
+     stopped by `submit.blocked` first append `{"by":"chief","job":"<job>","kind":"submit.reset"}`;
+     wake the test session with "The plan changed" (or start one) and wake the work session
+     with "The plan was revised after <reason>: read out/plan.md again and rework your commit
+     as it says." Review rounds and failed submits count from 0 again.
+  Never start the same plan again from nothing, and never go past a limit.
 - **A work review of another commit**: when the commit in `review.done` is not the one in the
   last `submitted{step: "work"}`, the review does not count; start the round again.
 
@@ -240,8 +264,8 @@ woken later.
 **After a session ends**, check the ledger:
 - It wrote its result line: go on with the steps.
 - It wrote a `question`: see Questions.
-- `jflow submit` wrote `submit.blocked`: stop the job (Stopping a job) with its `file` as the
-  report's base.
+- `jflow submit` wrote `submit.blocked`: send the job back to the plan (Steps), with its
+  `file` as the base of your evidence.
 - No result line, no question: look at its last output (`claude logs <id> | tail -40`). A usage
   limit ("limit", a reset time): append `waiting{reason: "usage limit until <time>"}`, wait in
   the background until that time (`sleep` until it, as one background command), then wake it
@@ -260,7 +284,8 @@ command, not one long chain; a chain that stops halfway leaves the ledger unclea
 
 ## Stopping a job
 
-A limit was reached (review rounds, restarts, failed submits). Do not ask the user and do not
+A limit was reached (plan review rounds, restarts, a second return to the plan, or the plan
+session said the plan is right). Do not ask the user and do not
 go on: write `<job folder>/out/stopped.md` (which limit, what happened in each round or try
 with the files that show it, what you think the cause is), append `job.stopped{reason, file}`,
 stop the job's live sessions, and go on with the other jobs. The job stays open. Tell the user
@@ -280,19 +305,38 @@ file}` and ends its turn. `to` is `plan`, `test`, `chief` or `user`.
   objects to a test: answer out/question-<n>.md." A second objection to the same criterion in
   the same job goes to the plan session instead, with both files; what it answers holds for
   both sessions. There is no limit on objections.
-- `to: chief`: answer it yourself from facts you have (spec, ledger, policy, the user's earlier
-  words). When the facts do not settle it, treat it as `to: user`.
-- `to: user`: show the user the question (the file's text), the job and the step. Only that
-  job waits; go on with the others.
+- `to: user`: a decision the spec and the code do not settle. Sort it first:
+  - **Important**: the answer changes the `## Common` part of the plan (or what would be
+    written there), or it reaches outside the plan (a new dependency, files outside the
+    spec's scope, permissions or secrets, deleting data, another machine), or the spec and
+    the code contradict each other. The question file says which part the answer changes;
+    when it does not, or you are in doubt, it is important. Show the user the question (the
+    file's text), the job and the step. Only that job waits: its sessions stay stopped, the
+    other jobs go on. Do not wait at the terminal for the answer; go on with your waits.
+  - **Minor**: everything else. Answer it yourself with the recommendation the question
+    gives, mark it `from: "chief"`, and add one line to `out/assumptions.md`: the question,
+    the answer taken. The user sees every assumption in the pull request text and in your
+    report, and can overturn it there.
+  - Always the user, whatever the sorting says: a merge, the use of another machine, a change
+    of the policy.
 
-Write the answer to `out/answer-<n>.md`, append `answer{n, file}`, wake the asking session.
-Every time you report to the user, list the open questions (a `question` with no `answer` of
-the same job and n) first.
+Write the answer to `out/answer-<n>.md`, append `answer{n, file, from}`, wake the asking
+session. An answer of the user that changes the spec: also add it to `spec.md` under a heading
+`## Decisions`, so later sessions read it.
+
+## Reports
+
+Every time you report to the user (a status, the end of a job, a question), keep this order:
+1. open questions waiting for the user (a `question` with no `answer` of the same job and n),
+   each with its job, its text and its recommendation;
+2. stopped jobs, each with its `out/stopped.md` in two or three lines;
+3. what you assumed (`out/assumptions.md` of each job);
+4. finished jobs.
 
 ## The user's commands
 
 - **status**: `python3 "<cfg>/jflow/jflow.py" status --ledger <home>/ledger.jsonl`, and for
-  each open job its live session and what it waits for. Open questions first, then stopped jobs.
+  each open job its live session and what it waits for, in the order of Reports.
 - **pause** `<job>` or all: append `paused`. While paused, start no session and wake none;
   running sessions finish their turn. **resume**: append `resumed`, go on where it stopped.
 - **cancel** `<job>`: stop its sessions, append `job.closed{reason: "cancelled"}`.
