@@ -174,6 +174,7 @@ class GitHubTest(unittest.TestCase):
         for command in (
             "gh pr create --title a --body b", "gh pr create -R corp/app --draft --fill", "gh pr view 1 --comments",
             "gh pr list", "gh pr checkout 3", "gh pr diff 1", "gh run watch 1", "gh repo clone corp/app", "gh issue list",
+            "gh run rerun 12 --failed", "gh pr checks 1",
             "gh api repos/corp/app/pulls/1/comments", "gh api -X GET search/issues -f q=x", "gh --version", "gh",
             "gh api graphql -f query='query { viewer { login } }'", "gh pr merge --help", "gh search code x",
             "gh repo sync me/app", "gh repo sync", "curl -s https://api.github.com/repos/corp/app", "gh -R corp/app pr view 1",
@@ -184,7 +185,8 @@ class GitHubTest(unittest.TestCase):
     def test_skipped(self):
         for command in (
             "gh pr merge 1", "gh pr close 1", "gh pr comment 1 -b x", "gh pr edit 1", "gh pr review 1 --approve",
-            "gh -R corp/app pr merge 1", "gh issue create", "gh repo delete me/app", "gh release create v1", "gh workflow run x",
+            "gh -R corp/app pr merge 1", "gh issue create", "gh repo delete me/app", "gh release create v1", "gh workflow run x", "gh run cancel 12",
+            "gh run delete 12",
             "gh api -X DELETE repos/me/app/git/refs/heads/x", "gh api repos/corp/app/issues -f title=x",
             "gh api --method=PATCH repos/a/b", "gh api graphql -f query='mutation { x }'", "gh api graphql -F query=@q.txt",
             "gh repo sync corp/app", "gh repo sync me/app --force", "bash -c 'gh pr merge 1'", "gh my-alias",

@@ -6,7 +6,7 @@ matter. Any other remote, or one whose address cannot be read, is upstream.
   - mine: pushes run, also forced ones; skipped are a forced push to main, master or release/*,
     deleting a branch or tag, --mirror and --prune
   - upstream: every push is skipped; fetch and pull are not checked
-  - gh: reading and `gh pr create` run; everything else that changes GitHub is skipped
+  - gh: reading, `gh pr create` and `gh run rerun` run; everything else that changes GitHub is skipped
 Pushes inside bash -c, eval and the shell scripts a command runs are checked too. Not covered: pushes
 inside make, npm, compiled programs and Python files.
 """
@@ -37,7 +37,8 @@ GH_ALLOWED = {
     "pr": {"list", "view", "diff", "checks", "status", "checkout", "create", "new"},
     "issue": {"list", "view", "status"},
     "repo": {"list", "view", "clone", "set-default"},
-    "run": {"list", "view", "watch", "download"},
+    # rerun starts a finished CI run again and changes nothing else.
+    "run": {"list", "view", "watch", "download", "rerun"},
     "workflow": {"list", "view"},
     "release": {"list", "view", "download", "verify", "verify-asset"},
     "gist": {"list", "view", "clone"},

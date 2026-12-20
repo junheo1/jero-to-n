@@ -7,7 +7,7 @@ path under `harness/hooks/` in backticks, such as `name.py` or `claude/name.py`.
 | Hook | What it does | Event | Tried in Claude Code | Tried in Codex |
 |---|---|---|---|---|
 | `guard_rm.py` | Skips deletes outside the project and temporary folders, and recursive deletes in new scripts. Reads `protected-paths/`. | `PreToolUse` | yes (2.1.347) | yes (0.164.0) |
-| `guard_git_push.py` | Skips pushes to remotes that are not mine, forced pushes to main, deletions on a remote, and `gh` changes other than `gh pr create`. Reads `my-accounts.txt`. | `PreToolUse` | yes (2.1.348) | yes (0.164.0) |
+| `guard_git_push.py` | Skips pushes to remotes that are not mine, forced pushes to main, deletions on a remote, and `gh` changes other than `gh pr create` and `gh run rerun`. Reads `my-accounts.txt`. | `PreToolUse` | yes (2.1.348) | yes (0.164.0) |
 | `report_skipped.py` | Shows the user what the `guard_*` hooks skipped | `Stop` | yes (2.1.347) | runs (0.164.0), message not seen in `codex exec` |
 
 ## Notes
